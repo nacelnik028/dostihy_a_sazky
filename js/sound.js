@@ -8,6 +8,12 @@ let master = null;
 let verb = null;
 let noiseBuf = null;
 let enabled = readPref();
+let festive = false;
+
+// vánoční varianty zvuků (zapíná js/xmas.js)
+export function setFestive(on) {
+  festive = !!on;
+}
 
 function readPref() {
   try {
@@ -68,12 +74,13 @@ export function unlock() {
 
 export function play(name, delayMs = 0, arg) {
   if (!enabled || !SFX[name]) return;
+  const fn = (festive && XSFX[name]) || SFX[name];
   if (document.hidden && !BACKGROUND.has(name)) return;
   if (!ctx) unlock();
   if (!ctx || ctx.state === 'closed') return;
   const run = () => {
     try {
-      SFX[name](arg);
+      fn(arg);
     } catch (e) {
       console.warn('sound', name, e);
     }
@@ -409,5 +416,60 @@ const SFX = {
 
   leave() {
     tone({ f: 900, f2: 380, d: 0.16, v: 0.09, wet: 0.15 });
+  },
+};
+
+// ---------- vánoční varianty ----------
+// rolničky na saních – zatřesení svazkem malých zvonečků
+function jingle(t = 0, v = 0.05, n = 7) {
+  for (let k = 0; k < n; k++) {
+    const tt = t + k * 0.028 + Math.random() * 0.02;
+    const f = 2600 + Math.random() * 1900;
+    tone({ t: tt, f, d: 0.16 + Math.random() * 0.12, v: v * (0.6 + Math.random() * 0.5), a: 0.001, wet: 0.2 });
+    tone({ t: tt, f: f * 1.51, d: 0.09, v: v * 0.3, a: 0.001, wet: 0.2 });
+    noise({ t: tt, d: 0.03, v: v * 0.5, f: 8000, type: 'highpass', q: 0.7, wet: 0.05 });
+  }
+}
+
+// zvonkohra (glockenspiel) – čistý tón s krátkým dozvukem
+function glock(f, t, v = 0.09, d = 0.9) {
+  tone({ f, t, d, v, a: 0.002, wet: 0.35 });
+  tone({ f: f * 2.76, t, d: d * 0.35, v: v * 0.25, a: 0.002, wet: 0.35 });
+  tone({ f: f * 5.4, t, d: d * 0.15, v: v * 0.1, a: 0.002, wet: 0.35 });
+}
+
+const XSFX = {
+  roll(ms = 700) {
+    SFX.roll(ms);
+    for (let t = 0; t < ms / 1000; t += 0.21) jingle(t, 0.035, 4);
+  },
+
+  startPass() {
+    SFX.startPass();
+    jingle(0.05, 0.04, 8);
+  },
+
+  gameStart() {
+    SFX.gameStart();
+    jingle(0, 0.04, 9);
+    jingle(1.33, 0.05, 10);
+  },
+
+  // lidová koleda „Jingle Bells“ (J. Pierpont, 1857 – volné dílo), první dva takty refrénu
+  win() {
+    const b = 0.17;
+    const seq = [
+      ['E5', 0, 1], ['E5', 1, 1], ['E5', 2, 2],
+      ['E5', 4, 1], ['E5', 5, 1], ['E5', 6, 2],
+      ['E5', 8, 1], ['G5', 9, 1], ['C5', 10, 1.5], ['D5', 11.5, 0.5], ['E5', 12, 4],
+    ];
+    for (const [n, at, len] of seq) glock(N[n], at * b, 0.11, 0.35 + len * b);
+    for (let k = 0; k < 8; k++) jingle(k * b * 2, 0.03, 4);
+    const end = 12 * b;
+    brass(N.C5, end, 0.9, 0.06);
+    brass(N.E5, end, 0.9, 0.05);
+    brass(N.G5, end, 0.9, 0.05);
+    jingle(end, 0.06, 12);
+    for (let k = 0; k < 8; k++) bell([N.C7, N.G6, N.E6, N.A6][k % 4], end + 0.25 + k * 0.09 + Math.random() * 0.04, 0.03, 0.7);
   },
 };

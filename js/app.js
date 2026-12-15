@@ -6,6 +6,7 @@ import * as E from './engine.js';
 import { makeBackend, DUP, ROOM_TTL, lastActivity } from './net.js';
 import { sound, unlock, play as sfx } from './sound.js';
 import { floatAt, confetti, reducedMotion } from './fx.js';
+import { xmas, hatSvg } from './xmas.js';
 
 // ---------- pomocníci ----------
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -46,12 +47,20 @@ document.documentElement.style.setProperty('--c-jockey', JOCKEY_COLOR);
 for (const [k, d] of Object.entries(DECKS)) document.documentElement.style.setProperty(`--c-${k}`, d.color);
 
 const emblem = (cls = '') =>
-  `<svg class="emblem ${cls}" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="url(#g-gold)"/><circle cx="60" cy="60" r="48" fill="url(#g-turf)" stroke="#7a560c" stroke-width="1.5"/><circle cx="60" cy="60" r="43" fill="none" stroke="#f7d36b" stroke-opacity=".45" stroke-dasharray="1.5 3.5"/><use href="#i-horse" x="22" y="18" width="76" height="76" fill="url(#g-gold)"/></svg>`;
+  `<svg class="emblem ${cls}" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="url(#g-gold)"/><circle cx="60" cy="60" r="48" fill="url(#g-turf)" stroke="#7a560c" stroke-width="1.5"/><circle cx="60" cy="60" r="43" fill="none" stroke="#f7d36b" stroke-opacity=".45" stroke-dasharray="1.5 3.5"/><use href="#i-horse" x="22" y="18" width="76" height="76" fill="url(#g-gold)"/>${hatSvg()}</svg>`;
 
 const sndBtn = () =>
   `<button class="icon-btn snd" data-a="sound" title="${sound.on ? 'Vypnout zvuk' : 'Zapnout zvuk'} (M)" aria-label="Zvuk" aria-pressed="${sound.on}">${icon(
     sound.on ? 'snd-on' : 'snd-off'
   )}</button>`;
+
+// vypínač vánočního vzhledu (jen v době Vánoc)
+const xmasBtn = () =>
+  xmas.available
+    ? `<button class="icon-btn xbtn" data-a="xmas" title="${xmas.on ? 'Vypnout' : 'Zapnout'} vánoční vzhled" aria-label="Vánoční vzhled" aria-pressed="${
+        xmas.on
+      }">${icon('snow')}</button>`
+    : '';
 
 const A = {
   backend: null,
@@ -169,9 +178,10 @@ function showHome(prefill = '', msg = '') {
       <div class="row"><input id="h-code" class="code-in" maxlength="5" placeholder="KÓD" value="${esc(prefill)}" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="btn secondary" data-a="joinCode">Připojit se</button></div>`;
   }
   app.innerHTML = `<div class="screen home-screen">
-      <div class="screen-tools">${sndBtn()}</div>
+      <div class="screen-tools">${xmasBtn()}${sndBtn()}</div>
       <header class="hero">
         ${emblem('hero-emblem')}
+        <div class="xgreet">Veselé Vánoce</div>
         <h1 class="title">${GAME_NAME}</h1>
         <p class="sub">Dostihová obchodní hra pro 2–6 hráčů. Kupuj koně, skládej stáje, pořádej Velké ceny.</p>
       </header>
@@ -551,7 +561,7 @@ function reactTo(prev, s) {
       const w = s.ranking && s.ranking[0];
       const iPlay = !!E.getP(s, A.me);
       sfx(!iPlay || (w && w.id === A.me) ? 'win' : 'lose');
-      confetti();
+      confetti(4200, xmas.confetti);
     }
     return;
   }
@@ -681,7 +691,7 @@ function renderLobby() {
     A.modal = null;
     resetMoney();
     app.innerHTML = `<div class="screen lobby-screen"><div class="card lobby">
-      <div class="card-top">${emblem('sm')}<div class="ct-text"><div class="eyebrow">Příprava hry</div><h1 class="title small">${GAME_NAME}</h1></div>${sndBtn()}</div>
+      <div class="card-top">${emblem('sm')}<div class="ct-text"><div class="eyebrow">Příprava hry</div><h1 class="title small">${GAME_NAME}</h1></div>${xmasBtn()}${sndBtn()}</div>
       <div class="room-code"><span>Kód hry</span><div class="code-box">${codeTilesHtml()}${eyeBtn('code-eye')}</div><small class="code-hint">${
         IS_TOUCH ? 'Klepnutím' : 'Kliknutím'
       } na kód ho zkopíruješ, i když je schovaný.</small></div>
@@ -970,7 +980,7 @@ function drawTopbar() {
     <span class="room-chip">${codeTilesHtml('mini', `Kopírovat kód hry${LOCAL ? ' (lokální testovací režim)' : ''}`)}${eyeBtn('rc-eye')}</span>
     <span class="tb-item">${round}</span>${clock}
     <span class="tb-spacer"></span>
-    ${sndBtn()}
+    ${xmasBtn()}${sndBtn()}
     <button class="icon-btn" data-a="rules" title="Pravidla" aria-label="Pravidla">${icon('book')}</button>
     <button class="icon-btn" data-a="leaveRoom" title="Odejít na úvod" aria-label="Odejít na úvod">${icon('exit')}</button>`;
   tickClock();
@@ -1695,6 +1705,10 @@ document.addEventListener('click', async (e) => {
     case 'sound':
       sound.toggle();
       return refreshSoundButtons();
+    case 'xmas':
+      xmas.toggle();
+      document.querySelectorAll('.xbtn').forEach((b) => (b.outerHTML = xmasBtn()));
+      return toast(xmas.on ? 'Vánoční vzhled zapnutý' : 'Vánoční vzhled vypnutý');
     case 'rules':
       return openModal({ type: 'rules' });
     case 'create':

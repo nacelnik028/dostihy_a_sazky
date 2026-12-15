@@ -1,0 +1,341 @@
+/* ============================================================
+   Dostihová stáj – vánoční vzhled
+   Načítá se jen v době Vánoc (js/xmas.js přidá na <html> třídu .xmas).
+   Obrázky jsou vložené SVG; zdrojový generátor není součástí hry.
+   ============================================================ */
+
+/* zimní noční nebe nad dráhou + hvězdy */
+.xmas body::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300' width='400' height='300'%3E%3Ccircle cx='165' cy='77' r='1.3' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='37' cy='274' r='0.6' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='298' cy='29' r='0.8' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='44' cy='222' r='1.3' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='123' cy='46' r='1.3' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='289' cy='63' r='0.8' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='295' cy='299' r='1.3' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='113' cy='23' r='0.8' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='214' cy='73' r='0.6' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='286' cy='92' r='0.6' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='190' cy='49' r='0.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='316' cy='105' r='1.3' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='397' cy='160' r='1.3' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='185' cy='153' r='0.8' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='357' cy='124' r='0.6' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='268' cy='253' r='1' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='147' cy='37' r='0.6' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='84' cy='175' r='0.8' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='215' cy='20' r='0.6' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='174' cy='179' r='1.3' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='35' cy='47' r='1' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='356' cy='33' r='0.6' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='331' cy='295' r='1.3' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='366' cy='197' r='1' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='236' cy='181' r='0.8' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='252' cy='30' r='0.8' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='66' cy='126' r='1.3' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='254' cy='41' r='0.8' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='205' cy='281' r='1' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='220' cy='281' r='1' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='183' cy='194' r='0.8' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='42' cy='90' r='0.8' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='337' cy='119' r='0.6' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='301' cy='93' r='1' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='2' cy='74' r='1.3' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='312' cy='289' r='1' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='353' cy='263' r='0.6' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='399' cy='286' r='1.3' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='204' cy='201' r='0.6' fill='%23fff' opacity='0.9'/%3E%3Ccircle cx='324' cy='205' r='0.6' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='34' cy='106' r='1.3' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='56' cy='174' r='0.6' fill='%23fff' opacity='0.35'/%3E%3C/svg%3E"), radial-gradient(120% 60% at 50% -12%, rgba(190, 220, 255, 0.22), transparent 62%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.028) 0 70px, rgba(0, 0, 0, 0.035) 70px 140px),
+    linear-gradient(180deg, #14324a 0%, #15402f 38%, var(--turf-900) 75%, var(--turf-950));
+  background-size: 400px 300px, auto, auto, auto;
+}
+.xsnow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* baňky visící od horního okraje a scéna u dráhy (jen úvod a příprava hry) */
+.xmas .home-screen,
+.xmas .lobby-screen {
+  overflow: hidden;
+}
+.xmas .lobby-screen {
+  padding-top: 34px;
+}
+.xmas .home-screen::before,
+.xmas .lobby-screen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 114'%3E %3Cdefs%3E%3CradialGradient id='b' cx='.35' cy='.35' r='.7'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.25' stop-color='%23e53935'/%3E%3Cstop offset='1' stop-color='%237a1010'/%3E%3C/radialGradient%3E%3C/defs%3E %3Cline x1='22' y1='0' x2='22' y2='70' stroke='%23e8d9a8' stroke-width='1.2'/%3E %3Crect x='16' y='70' width='12' height='6' rx='1.5' fill='%23d9a034'/%3E %3Ccircle cx='22' cy='90' r='17' fill='url(%23b)'/%3E %3Cpath d='M6 90q16 6 32 0' fill='none' stroke='%23fff3c4' stroke-width='1.5' opacity='.6'/%3E %3C/svg%3E") 6% 0 / 44px auto no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 84'%3E %3Cdefs%3E%3CradialGradient id='b' cx='.35' cy='.35' r='.7'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.25' stop-color='%23f7d36b'/%3E%3Cstop offset='1' stop-color='%238a5f08'/%3E%3C/radialGradient%3E%3C/defs%3E %3Cline x1='22' y1='0' x2='22' y2='40' stroke='%23e8d9a8' stroke-width='1.2'/%3E %3Crect x='16' y='40' width='12' height='6' rx='1.5' fill='%23d9a034'/%3E %3Ccircle cx='22' cy='60' r='17' fill='url(%23b)'/%3E %3Cpath d='M6 60q16 6 32 0' fill='none' stroke='%23fff3c4' stroke-width='1.5' opacity='.6'/%3E %3C/svg%3E") 13% 0 / 34px auto no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 144'%3E %3Cdefs%3E%3CradialGradient id='b' cx='.35' cy='.35' r='.7'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.25' stop-color='%232fae5a'/%3E%3Cstop offset='1' stop-color='%230c3d1c'/%3E%3C/radialGradient%3E%3C/defs%3E %3Cline x1='22' y1='0' x2='22' y2='100' stroke='%23e8d9a8' stroke-width='1.2'/%3E %3Crect x='16' y='100' width='12' height='6' rx='1.5' fill='%23d9a034'/%3E %3Ccircle cx='22' cy='120' r='17' fill='url(%23b)'/%3E %3Cpath d='M6 120q16 6 32 0' fill='none' stroke='%23fff3c4' stroke-width='1.5' opacity='.6'/%3E %3C/svg%3E") 19.5% 0 / 40px auto no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 99'%3E %3Cdefs%3E%3CradialGradient id='b' cx='.35' cy='.35' r='.7'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.25' stop-color='%234db3ff'/%3E%3Cstop offset='1' stop-color='%23123a7a'/%3E%3C/radialGradient%3E%3C/defs%3E %3Cline x1='22' y1='0' x2='22' y2='55' stroke='%23e8d9a8' stroke-width='1.2'/%3E %3Crect x='16' y='55' width='12' height='6' rx='1.5' fill='%23d9a034'/%3E %3Ccircle cx='22' cy='75' r='17' fill='url(%23b)'/%3E %3Cpath d='M6 75q16 6 32 0' fill='none' stroke='%23fff3c4' stroke-width='1.5' opacity='.6'/%3E %3C/svg%3E") 81% 0 / 38px auto no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 84'%3E %3Cdefs%3E%3CradialGradient id='b' cx='.35' cy='.35' r='.7'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.25' stop-color='%23f7d36b'/%3E%3Cstop offset='1' stop-color='%238a5f08'/%3E%3C/radialGradient%3E%3C/defs%3E %3Cline x1='22' y1='0' x2='22' y2='40' stroke='%23e8d9a8' stroke-width='1.2'/%3E %3Crect x='16' y='40' width='12' height='6' rx='1.5' fill='%23d9a034'/%3E %3Ccircle cx='22' cy='60' r='17' fill='url(%23b)'/%3E %3Cpath d='M6 60q16 6 32 0' fill='none' stroke='%23fff3c4' stroke-width='1.5' opacity='.6'/%3E %3C/svg%3E") 87% 0 / 30px auto no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 114'%3E %3Cdefs%3E%3CradialGradient id='b' cx='.35' cy='.35' r='.7'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.25' stop-color='%23e53935'/%3E%3Cstop offset='1' stop-color='%237a1010'/%3E%3C/radialGradient%3E%3C/defs%3E %3Cline x1='22' y1='0' x2='22' y2='70' stroke='%23e8d9a8' stroke-width='1.2'/%3E %3Crect x='16' y='70' width='12' height='6' rx='1.5' fill='%23d9a034'/%3E %3Ccircle cx='22' cy='90' r='17' fill='url(%23b)'/%3E %3Cpath d='M6 90q16 6 32 0' fill='none' stroke='%23fff3c4' stroke-width='1.5' opacity='.6'/%3E %3C/svg%3E") 94% 0 / 44px auto no-repeat,
+    /* scéna u dráhy: stromky, dárky, sněhulák */ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E %3Crect x='43' y='116' width='14' height='20' rx='2' fill='%236b4220'/%3E %3Cpolygon points='50,14 22,58 36,56 12,92 30,90 4,124 96,124 70,90 88,92 64,56 78,58' fill='%232a8f48'/%3E %3Cpolygon points='50,14 50,124 96,124 70,90 88,92 64,56 78,58' fill='%231b6b35'/%3E %3Cpath d='M22 58q7-5 14-2q7 4 14-1q7 4 14 1q7-3 14 2l-3-6q-11 4-25 1q-14 3-25-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M12 92q9-5 18-2q10 4 20-1q10 4 20 1q9-3 18 2l-3-6q-15 4-35 1q-20 3-35-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M4 124q11-6 23-2q12 4 23-1q11 4 23 1q12-4 23 2l-3-6q-20 5-43 1q-23 4-43-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M30 66q20 10 40-2M20 102q30 12 60-3' fill='none' stroke='%23f7d36b' stroke-width='1.6' stroke-dasharray='3 3' opacity='.9'/%3E %3Ccircle cx='40' cy='48' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='38.7' cy='46.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='61' cy='70' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='59.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='33' cy='82' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='31.7' cy='80.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='55' cy='98' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='53.7' cy='96.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='24' cy='110' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='22.7' cy='108.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='74' cy='108' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='72.7' cy='106.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='47' cy='70' r='4.2' fill='%23fff3c4'/%3E%3Ccircle cx='45.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='68' cy='52' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='66.7' cy='50.6' r='1.3' fill='%23fff' opacity='.7'/%3E %3Cpolygon points='50.0,2.0 52.7,9.3 60.5,9.6 54.4,14.4 56.5,21.9 50.0,17.6 43.5,21.9 45.6,14.4 39.5,9.6 47.3,9.3' fill='%23ffd54a' stroke='%23b8860b' stroke-width='1'/%3E %3C/svg%3E") left 2% bottom 30px / 128px auto no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E %3Crect x='43' y='116' width='14' height='20' rx='2' fill='%236b4220'/%3E %3Cpolygon points='50,14 22,58 36,56 12,92 30,90 4,124 96,124 70,90 88,92 64,56 78,58' fill='%23237a3e'/%3E %3Cpolygon points='50,14 50,124 96,124 70,90 88,92 64,56 78,58' fill='%23155c2d'/%3E %3Cpath d='M22 58q7-5 14-2q7 4 14-1q7 4 14 1q7-3 14 2l-3-6q-11 4-25 1q-14 3-25-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M12 92q9-5 18-2q10 4 20-1q10 4 20 1q9-3 18 2l-3-6q-15 4-35 1q-20 3-35-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M4 124q11-6 23-2q12 4 23-1q11 4 23 1q12-4 23 2l-3-6q-20 5-43 1q-23 4-43-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M30 66q20 10 40-2M20 102q30 12 60-3' fill='none' stroke='%23f7d36b' stroke-width='1.6' stroke-dasharray='3 3' opacity='.9'/%3E %3Ccircle cx='40' cy='48' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='38.7' cy='46.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='61' cy='70' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='59.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='33' cy='82' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='31.7' cy='80.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='55' cy='98' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='53.7' cy='96.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='24' cy='110' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='22.7' cy='108.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='74' cy='108' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='72.7' cy='106.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='47' cy='70' r='4.2' fill='%23fff3c4'/%3E%3Ccircle cx='45.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='68' cy='52' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='66.7' cy='50.6' r='1.3' fill='%23fff' opacity='.7'/%3E %3Cpolygon points='50.0,2.0 52.7,9.3 60.5,9.6 54.4,14.4 56.5,21.9 50.0,17.6 43.5,21.9 45.6,14.4 39.5,9.6 47.3,9.3' fill='%23ffd54a' stroke='%23b8860b' stroke-width='1'/%3E %3C/svg%3E") left 11% bottom 34px / 88px auto no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E %3Crect x='43' y='116' width='14' height='20' rx='2' fill='%236b4220'/%3E %3Cpolygon points='50,14 22,58 36,56 12,92 30,90 4,124 96,124 70,90 88,92 64,56 78,58' fill='%232a8f48'/%3E %3Cpolygon points='50,14 50,124 96,124 70,90 88,92 64,56 78,58' fill='%231b6b35'/%3E %3Cpath d='M22 58q7-5 14-2q7 4 14-1q7 4 14 1q7-3 14 2l-3-6q-11 4-25 1q-14 3-25-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M12 92q9-5 18-2q10 4 20-1q10 4 20 1q9-3 18 2l-3-6q-15 4-35 1q-20 3-35-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M4 124q11-6 23-2q12 4 23-1q11 4 23 1q12-4 23 2l-3-6q-20 5-43 1q-23 4-43-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M30 66q20 10 40-2M20 102q30 12 60-3' fill='none' stroke='%23f7d36b' stroke-width='1.6' stroke-dasharray='3 3' opacity='.9'/%3E %3Ccircle cx='40' cy='48' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='38.7' cy='46.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='61' cy='70' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='59.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='33' cy='82' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='31.7' cy='80.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='55' cy='98' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='53.7' cy='96.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='24' cy='110' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='22.7' cy='108.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='74' cy='108' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='72.7' cy='106.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='47' cy='70' r='4.2' fill='%23fff3c4'/%3E%3Ccircle cx='45.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='68' cy='52' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='66.7' cy='50.6' r='1.3' fill='%23fff' opacity='.7'/%3E %3Cpolygon points='50.0,2.0 52.7,9.3 60.5,9.6 54.4,14.4 56.5,21.9 50.0,17.6 43.5,21.9 45.6,14.4 39.5,9.6 47.3,9.3' fill='%23ffd54a' stroke='%23b8860b' stroke-width='1'/%3E %3C/svg%3E") right 3% bottom 30px / 118px auto no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 120'%3E %3Cpath d='M22 70l-16-14M58 70l16-16' stroke='%236b4220' stroke-width='3' stroke-linecap='round'/%3E %3Ccircle cx='40' cy='92' r='26' fill='%23fbfdff'/%3E%3Ccircle cx='40' cy='58' r='19' fill='%23fbfdff'/%3E%3Ccircle cx='40' cy='30' r='14' fill='%23fbfdff'/%3E %3Cpath d='M24 104a26 26 0 0 0 38-4' fill='none' stroke='%23c8d6e5' stroke-width='5' opacity='.7'/%3E %3Ccircle cx='35' cy='27' r='1.8' fill='%23222'/%3E%3Ccircle cx='45' cy='27' r='1.8' fill='%23222'/%3E %3Cpath d='M40 31l11 3-11 1z' fill='%23f08a24'/%3E %3Cpath d='M26 42q14 7 28 0v6q-14 6-28 0z' fill='%23d42a2a'/%3E%3Crect x='46' y='44' width='7' height='16' rx='2' fill='%23d42a2a'/%3E %3Ccircle cx='40' cy='56' r='2' fill='%23333'/%3E%3Ccircle cx='40' cy='65' r='2' fill='%23333'/%3E %3Crect x='27' y='15' width='26' height='4' rx='1' fill='%23222'/%3E%3Crect x='31' y='0' width='18' height='17' rx='2' fill='%23222'/%3E%3Crect x='31' y='11' width='18' height='3' fill='%23d42a2a'/%3E %3C/svg%3E") right 13% bottom 30px / 70px auto no-repeat;
+}
+/* sníh na ohradě a závěje u spodního okraje */
+.xmas .home-screen::after,
+.xmas .lobby-screen::after {
+  z-index: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 56'%3E %3Crect x='6' y='22' width='48' height='32' rx='2' fill='%23d42a2a'/%3E %3Crect x='32' y='22' width='22' height='32' fill='%237a1010' opacity='.35'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%23d42a2a'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%237a1010' opacity='.25'/%3E %3Crect x='26' y='15' width='8' height='39' fill='%23f7d36b'/%3E %3Cpath d='M30 15c-4-10-17-12-16-4 1 5 10 5 16 4zM30 15c4-10 17-12 16-4-1 5-10 5-16 4z' fill='%23f7d36b' stroke='%237a1010' stroke-width='.8'/%3E %3Cpath d='M3 15h54v3q-27 3-54 0z' fill='%23fff' opacity='.85'/%3E %3C/svg%3E") left 7% bottom 3px / 54px auto no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 56'%3E %3Crect x='6' y='22' width='48' height='32' rx='2' fill='%23f0c04a'/%3E %3Crect x='32' y='22' width='22' height='32' fill='%238a5f08' opacity='.35'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%23f0c04a'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%238a5f08' opacity='.25'/%3E %3Crect x='26' y='15' width='8' height='39' fill='%23d42a2a'/%3E %3Cpath d='M30 15c-4-10-17-12-16-4 1 5 10 5 16 4zM30 15c4-10 17-12 16-4-1 5-10 5-16 4z' fill='%23d42a2a' stroke='%238a5f08' stroke-width='.8'/%3E %3Cpath d='M3 15h54v3q-27 3-54 0z' fill='%23fff' opacity='.85'/%3E %3C/svg%3E") left 13.5% bottom 2px / 40px auto no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 56'%3E %3Crect x='6' y='22' width='48' height='32' rx='2' fill='%232f6fd1'/%3E %3Crect x='32' y='22' width='22' height='32' fill='%23123a7a' opacity='.35'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%232f6fd1'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%23123a7a' opacity='.25'/%3E %3Crect x='26' y='15' width='8' height='39' fill='%23fbfdff'/%3E %3Cpath d='M30 15c-4-10-17-12-16-4 1 5 10 5 16 4zM30 15c4-10 17-12 16-4-1 5-10 5-16 4z' fill='%23fbfdff' stroke='%23123a7a' stroke-width='.8'/%3E %3Cpath d='M3 15h54v3q-27 3-54 0z' fill='%23fff' opacity='.85'/%3E %3C/svg%3E") left 2% bottom 1px / 40px auto no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 56'%3E %3Crect x='6' y='22' width='48' height='32' rx='2' fill='%231f7a3d'/%3E %3Crect x='32' y='22' width='22' height='32' fill='%230c3d1c' opacity='.35'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%231f7a3d'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%230c3d1c' opacity='.25'/%3E %3Crect x='26' y='15' width='8' height='39' fill='%23e53935'/%3E %3Cpath d='M30 15c-4-10-17-12-16-4 1 5 10 5 16 4zM30 15c4-10 17-12 16-4-1 5-10 5-16 4z' fill='%23e53935' stroke='%230c3d1c' stroke-width='.8'/%3E %3Cpath d='M3 15h54v3q-27 3-54 0z' fill='%23fff' opacity='.85'/%3E %3C/svg%3E") right 2% bottom 2px / 50px auto no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 56'%3E %3Crect x='6' y='22' width='48' height='32' rx='2' fill='%23d42a2a'/%3E %3Crect x='32' y='22' width='22' height='32' fill='%237a1010' opacity='.35'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%23d42a2a'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%237a1010' opacity='.25'/%3E %3Crect x='26' y='15' width='8' height='39' fill='%23f7d36b'/%3E %3Cpath d='M30 15c-4-10-17-12-16-4 1 5 10 5 16 4zM30 15c4-10 17-12 16-4-1 5-10 5-16 4z' fill='%23f7d36b' stroke='%237a1010' stroke-width='.8'/%3E %3Cpath d='M3 15h54v3q-27 3-54 0z' fill='%23fff' opacity='.85'/%3E %3C/svg%3E") right 9% bottom 1px / 38px auto no-repeat, radial-gradient(34px 12px at 50% 100%, #fbfdff 96%, transparent) 0 100% / 68px 14px repeat-x,
+    radial-gradient(52px 16px at 50% 100%, #eef4fa 96%, transparent) 22px 100% / 104px 18px repeat-x,
+    radial-gradient(6px 3.5px at 50% 100%, #fbfdff 95%, transparent) 0 15px / 12px 4px repeat-x,
+    radial-gradient(6px 3.5px at 50% 100%, #fbfdff 95%, transparent) 5px 37px / 12px 4px repeat-x,
+    linear-gradient(180deg, #ffffff, #d9ddd6) 0 18px / 100% 7px no-repeat, linear-gradient(180deg, #ffffff, #d9ddd6) 0 40px / 100% 7px no-repeat,
+    linear-gradient(180deg, rgba(0, 0, 0, 0.22), transparent) 0 25px / 100% 6px no-repeat,
+    linear-gradient(180deg, rgba(0, 0, 0, 0.22), transparent) 0 47px / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 131px, #f2f2ee 131px 140px) 0 10px / 100% 64px no-repeat,
+    linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.28)) 0 0 / 100% 100% no-repeat;
+  opacity: 1;
+}
+.xmas .home-screen > *,
+.xmas .lobby-screen > * {
+  z-index: 2;
+}
+
+/* pozdrav nad názvem hry – stuha */
+.xgreet {
+  position: relative;
+  margin: 8px auto 0;
+  padding: 5px 26px 6px;
+  font: 700 15px var(--cond);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #fff;
+  background: linear-gradient(180deg, #e04040, #b31f1f);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+}
+.xgreet::before,
+.xgreet::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  width: 18px;
+  height: 100%;
+  background: #8f1616;
+  z-index: -1;
+}
+.xgreet::before {
+  left: -12px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 40% 50%);
+}
+.xgreet::after {
+  right: -12px;
+  clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%);
+}
+.xmas .hero-emblem {
+  overflow: visible;
+}
+
+/* sněhová čepice a cesmína na kartě úvodu / přípravy hry */
+.xmas .home-screen .card::before,
+.xmas .lobby-screen .card::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: -9px;
+  height: 22px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 22' preserveAspectRatio='none'%3E %3Cpath d='M0 12Q2 3 12 4Q22 0 34 4Q46 1 58 5Q70 0 84 4Q98 1 110 4Q124 0 138 4Q150 1 162 4Q176 0 188 4Q198 3 200 12L200 14Q196 16 192 14Q190 21 185 21Q180 21 180 15Q160 17 140 15Q137 19 133 19Q129 19 128 15Q100 17 76 15Q74 22 68 22Q63 22 62 15Q40 17 20 15Q17 19 13 19Q9 19 8 14Q3 15 0 14Z' fill='%23fbfdff'/%3E %3Cpath d='M4 9Q20 4 40 7Q70 3 100 7Q130 3 160 7Q180 4 196 9' fill='none' stroke='%23dbe7f3' stroke-width='1.2'/%3E %3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 2px rgba(30, 60, 90, 0.18));
+  pointer-events: none;
+}
+.xmas .home-screen .card::after,
+.xmas .lobby-screen .card::after {
+  content: '';
+  position: absolute;
+  left: -22px;
+  top: -24px;
+  width: 86px;
+  height: 58px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 60'%3E %3Cpath transform='translate(40 30) rotate(200)' d='M0 0c6-4 10 2 16-2-1 5 4 7 8 6-3 4 0 8 4 9-5 2-5 7-2 10-5-1-8 2-10 5-1-5-7-6-10-4 1-5-3-8-7-8 4-3 3-8 1-11z' fill='%231f7a3d' stroke='%230f4d24' stroke-width='1'/%3E %3Cpath transform='translate(46 26) rotate(-25)' d='M0 0c6-4 10 2 16-2-1 5 4 7 8 6-3 4 0 8 4 9-5 2-5 7-2 10-5-1-8 2-10 5-1-5-7-6-10-4 1-5-3-8-7-8 4-3 3-8 1-11z' fill='%232a8f48' stroke='%230f4d24' stroke-width='1'/%3E %3Ccircle cx='42' cy='30' r='6' fill='%23d42a2a'/%3E%3Ccircle cx='51' cy='33' r='5.5' fill='%23c62828'/%3E%3Ccircle cx='45' cy='39' r='5.5' fill='%23e53935'/%3E %3Ccircle cx='40' cy='28' r='1.8' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='49' cy='31' r='1.6' fill='%23fff' opacity='.6'/%3E %3C/svg%3E") 0 0 / contain no-repeat;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.3));
+  pointer-events: none;
+}
+
+/* světýlka kolem herní desky (běžící barvy) */
+.xmas .board-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  --t: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 12' width='88' height='12'%3E%3Ccircle cx='11' cy='6.0' r='5.8' fill='%23ff4b4b' opacity='.35'/%3E%3Ccircle cx='11' cy='6.0' r='3.2' fill='%23ff4b4b'/%3E%3Ccircle cx='10.2' cy='5.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='33' cy='6.0' r='5.8' fill='%23ffd54a' opacity='.35'/%3E%3Ccircle cx='33' cy='6.0' r='3.2' fill='%23ffd54a'/%3E%3Ccircle cx='32.2' cy='5.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='55' cy='6.0' r='5.8' fill='%233ddc6a' opacity='.35'/%3E%3Ccircle cx='55' cy='6.0' r='3.2' fill='%233ddc6a'/%3E%3Ccircle cx='54.2' cy='5.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='77' cy='6.0' r='5.8' fill='%234db3ff' opacity='.35'/%3E%3Ccircle cx='77' cy='6.0' r='3.2' fill='%234db3ff'/%3E%3Ccircle cx='76.2' cy='5.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3C/svg%3E") 0 0 / 88px var(--t) repeat-x, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 12' width='88' height='12'%3E%3Ccircle cx='11' cy='6.0' r='5.8' fill='%23ff4b4b' opacity='.35'/%3E%3Ccircle cx='11' cy='6.0' r='3.2' fill='%23ff4b4b'/%3E%3Ccircle cx='10.2' cy='5.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='33' cy='6.0' r='5.8' fill='%23ffd54a' opacity='.35'/%3E%3Ccircle cx='33' cy='6.0' r='3.2' fill='%23ffd54a'/%3E%3Ccircle cx='32.2' cy='5.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='55' cy='6.0' r='5.8' fill='%233ddc6a' opacity='.35'/%3E%3Ccircle cx='55' cy='6.0' r='3.2' fill='%233ddc6a'/%3E%3Ccircle cx='54.2' cy='5.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='77' cy='6.0' r='5.8' fill='%234db3ff' opacity='.35'/%3E%3Ccircle cx='77' cy='6.0' r='3.2' fill='%234db3ff'/%3E%3Ccircle cx='76.2' cy='5.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3C/svg%3E") 44px 100% / 88px var(--t) repeat-x,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 88' width='12' height='88'%3E%3Ccircle cx='6.0' cy='11' r='5.8' fill='%23ff4b4b' opacity='.35'/%3E%3Ccircle cx='6.0' cy='11' r='3.2' fill='%23ff4b4b'/%3E%3Ccircle cx='5.2' cy='10.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='6.0' cy='33' r='5.8' fill='%23ffd54a' opacity='.35'/%3E%3Ccircle cx='6.0' cy='33' r='3.2' fill='%23ffd54a'/%3E%3Ccircle cx='5.2' cy='32.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='6.0' cy='55' r='5.8' fill='%233ddc6a' opacity='.35'/%3E%3Ccircle cx='6.0' cy='55' r='3.2' fill='%233ddc6a'/%3E%3Ccircle cx='5.2' cy='54.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='6.0' cy='77' r='5.8' fill='%234db3ff' opacity='.35'/%3E%3Ccircle cx='6.0' cy='77' r='3.2' fill='%234db3ff'/%3E%3Ccircle cx='5.2' cy='76.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3C/svg%3E") 0 22px / var(--t) 88px repeat-y, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 88' width='12' height='88'%3E%3Ccircle cx='6.0' cy='11' r='5.8' fill='%23ff4b4b' opacity='.35'/%3E%3Ccircle cx='6.0' cy='11' r='3.2' fill='%23ff4b4b'/%3E%3Ccircle cx='5.2' cy='10.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='6.0' cy='33' r='5.8' fill='%23ffd54a' opacity='.35'/%3E%3Ccircle cx='6.0' cy='33' r='3.2' fill='%23ffd54a'/%3E%3Ccircle cx='5.2' cy='32.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='6.0' cy='55' r='5.8' fill='%233ddc6a' opacity='.35'/%3E%3Ccircle cx='6.0' cy='55' r='3.2' fill='%233ddc6a'/%3E%3Ccircle cx='5.2' cy='54.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='6.0' cy='77' r='5.8' fill='%234db3ff' opacity='.35'/%3E%3Ccircle cx='6.0' cy='77' r='3.2' fill='%234db3ff'/%3E%3Ccircle cx='5.2' cy='76.2' r='1.1' fill='%23fff' opacity='.8'/%3E%3C/svg%3E") 100% 66px / var(--t) 88px repeat-y;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% var(--t) no-repeat, linear-gradient(#000 0 0) bottom / 100% var(--t) no-repeat,
+    linear-gradient(#000 0 0) left / var(--t) 100% no-repeat, linear-gradient(#000 0 0) right / var(--t) 100% no-repeat;
+  mask: linear-gradient(#000 0 0) top / 100% var(--t) no-repeat, linear-gradient(#000 0 0) bottom / 100% var(--t) no-repeat,
+    linear-gradient(#000 0 0) left / var(--t) 100% no-repeat, linear-gradient(#000 0 0) right / var(--t) 100% no-repeat;
+  animation: xlights 2.4s steps(4) infinite;
+}
+@keyframes xlights {
+  to {
+    background-position: 88px 0, 132px 100%, 0 110px, 100% 154px;
+  }
+}
+
+/* střed desky: zasněžené rohy se stromky */
+.xmas .bcenter {
+  background: radial-gradient(ellipse at 50% 42%, #4aa65c 0%, #2b7a3d 55%, #1d5629 100%);
+}
+.xmas .bcenter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E %3Crect x='43' y='116' width='14' height='20' rx='2' fill='%236b4220'/%3E %3Cpolygon points='50,14 22,58 36,56 12,92 30,90 4,124 96,124 70,90 88,92 64,56 78,58' fill='%232a8f48'/%3E %3Cpolygon points='50,14 50,124 96,124 70,90 88,92 64,56 78,58' fill='%231b6b35'/%3E %3Cpath d='M22 58q7-5 14-2q7 4 14-1q7 4 14 1q7-3 14 2l-3-6q-11 4-25 1q-14 3-25-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M12 92q9-5 18-2q10 4 20-1q10 4 20 1q9-3 18 2l-3-6q-15 4-35 1q-20 3-35-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M4 124q11-6 23-2q12 4 23-1q11 4 23 1q12-4 23 2l-3-6q-20 5-43 1q-23 4-43-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M30 66q20 10 40-2M20 102q30 12 60-3' fill='none' stroke='%23f7d36b' stroke-width='1.6' stroke-dasharray='3 3' opacity='.9'/%3E %3Ccircle cx='40' cy='48' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='38.7' cy='46.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='61' cy='70' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='59.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='33' cy='82' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='31.7' cy='80.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='55' cy='98' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='53.7' cy='96.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='24' cy='110' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='22.7' cy='108.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='74' cy='108' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='72.7' cy='106.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='47' cy='70' r='4.2' fill='%23fff3c4'/%3E%3Ccircle cx='45.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='68' cy='52' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='66.7' cy='50.6' r='1.3' fill='%23fff' opacity='.7'/%3E %3Cpolygon points='50.0,2.0 52.7,9.3 60.5,9.6 54.4,14.4 56.5,21.9 50.0,17.6 43.5,21.9 45.6,14.4 39.5,9.6 47.3,9.3' fill='%23ffd54a' stroke='%23b8860b' stroke-width='1'/%3E %3C/svg%3E") left 3% bottom 4% / calc(var(--u) * 1.05) auto no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 56'%3E %3Crect x='6' y='22' width='48' height='32' rx='2' fill='%23d42a2a'/%3E %3Crect x='32' y='22' width='22' height='32' fill='%237a1010' opacity='.35'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%23d42a2a'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%237a1010' opacity='.25'/%3E %3Crect x='26' y='15' width='8' height='39' fill='%23f7d36b'/%3E %3Cpath d='M30 15c-4-10-17-12-16-4 1 5 10 5 16 4zM30 15c4-10 17-12 16-4-1 5-10 5-16 4z' fill='%23f7d36b' stroke='%237a1010' stroke-width='.8'/%3E %3Cpath d='M3 15h54v3q-27 3-54 0z' fill='%23fff' opacity='.85'/%3E %3C/svg%3E") left calc(3% + var(--u) * 0.85) bottom 3% / calc(var(--u) * 0.5) auto no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E %3Crect x='43' y='116' width='14' height='20' rx='2' fill='%236b4220'/%3E %3Cpolygon points='50,14 22,58 36,56 12,92 30,90 4,124 96,124 70,90 88,92 64,56 78,58' fill='%23237a3e'/%3E %3Cpolygon points='50,14 50,124 96,124 70,90 88,92 64,56 78,58' fill='%23155c2d'/%3E %3Cpath d='M22 58q7-5 14-2q7 4 14-1q7 4 14 1q7-3 14 2l-3-6q-11 4-25 1q-14 3-25-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M12 92q9-5 18-2q10 4 20-1q10 4 20 1q9-3 18 2l-3-6q-15 4-35 1q-20 3-35-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M4 124q11-6 23-2q12 4 23-1q11 4 23 1q12-4 23 2l-3-6q-20 5-43 1q-23 4-43-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M30 66q20 10 40-2M20 102q30 12 60-3' fill='none' stroke='%23f7d36b' stroke-width='1.6' stroke-dasharray='3 3' opacity='.9'/%3E %3Ccircle cx='40' cy='48' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='38.7' cy='46.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='61' cy='70' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='59.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='33' cy='82' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='31.7' cy='80.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='55' cy='98' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='53.7' cy='96.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='24' cy='110' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='22.7' cy='108.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='74' cy='108' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='72.7' cy='106.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='47' cy='70' r='4.2' fill='%23fff3c4'/%3E%3Ccircle cx='45.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='68' cy='52' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='66.7' cy='50.6' r='1.3' fill='%23fff' opacity='.7'/%3E %3Cpolygon points='50.0,2.0 52.7,9.3 60.5,9.6 54.4,14.4 56.5,21.9 50.0,17.6 43.5,21.9 45.6,14.4 39.5,9.6 47.3,9.3' fill='%23ffd54a' stroke='%23b8860b' stroke-width='1'/%3E %3C/svg%3E") right 3% bottom 4% / calc(var(--u) * 0.95) auto no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 56'%3E %3Crect x='6' y='22' width='48' height='32' rx='2' fill='%23f0c04a'/%3E %3Crect x='32' y='22' width='22' height='32' fill='%238a5f08' opacity='.35'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%23f0c04a'/%3E %3Crect x='3' y='15' width='54' height='10' rx='2' fill='%238a5f08' opacity='.25'/%3E %3Crect x='26' y='15' width='8' height='39' fill='%23d42a2a'/%3E %3Cpath d='M30 15c-4-10-17-12-16-4 1 5 10 5 16 4zM30 15c4-10 17-12 16-4-1 5-10 5-16 4z' fill='%23d42a2a' stroke='%238a5f08' stroke-width='.8'/%3E %3Cpath d='M3 15h54v3q-27 3-54 0z' fill='%23fff' opacity='.85'/%3E %3C/svg%3E") right calc(3% + var(--u) * 0.8) bottom 3% / calc(var(--u) * 0.42) auto no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E %3Crect x='43' y='116' width='14' height='20' rx='2' fill='%236b4220'/%3E %3Cpolygon points='50,14 22,58 36,56 12,92 30,90 4,124 96,124 70,90 88,92 64,56 78,58' fill='%23237a3e'/%3E %3Cpolygon points='50,14 50,124 96,124 70,90 88,92 64,56 78,58' fill='%23155c2d'/%3E %3Cpath d='M22 58q7-5 14-2q7 4 14-1q7 4 14 1q7-3 14 2l-3-6q-11 4-25 1q-14 3-25-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M12 92q9-5 18-2q10 4 20-1q10 4 20 1q9-3 18 2l-3-6q-15 4-35 1q-20 3-35-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M4 124q11-6 23-2q12 4 23-1q11 4 23 1q12-4 23 2l-3-6q-20 5-43 1q-23 4-43-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M30 66q20 10 40-2M20 102q30 12 60-3' fill='none' stroke='%23f7d36b' stroke-width='1.6' stroke-dasharray='3 3' opacity='.9'/%3E %3Ccircle cx='40' cy='48' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='38.7' cy='46.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='61' cy='70' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='59.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='33' cy='82' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='31.7' cy='80.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='55' cy='98' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='53.7' cy='96.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='24' cy='110' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='22.7' cy='108.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='74' cy='108' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='72.7' cy='106.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='47' cy='70' r='4.2' fill='%23fff3c4'/%3E%3Ccircle cx='45.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='68' cy='52' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='66.7' cy='50.6' r='1.3' fill='%23fff' opacity='.7'/%3E %3Cpolygon points='50.0,2.0 52.7,9.3 60.5,9.6 54.4,14.4 56.5,21.9 50.0,17.6 43.5,21.9 45.6,14.4 39.5,9.6 47.3,9.3' fill='%23ffd54a' stroke='%23b8860b' stroke-width='1'/%3E %3C/svg%3E") left 3% top 3% / calc(var(--u) * 0.8) auto no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E %3Crect x='43' y='116' width='14' height='20' rx='2' fill='%236b4220'/%3E %3Cpolygon points='50,14 22,58 36,56 12,92 30,90 4,124 96,124 70,90 88,92 64,56 78,58' fill='%232a8f48'/%3E %3Cpolygon points='50,14 50,124 96,124 70,90 88,92 64,56 78,58' fill='%231b6b35'/%3E %3Cpath d='M22 58q7-5 14-2q7 4 14-1q7 4 14 1q7-3 14 2l-3-6q-11 4-25 1q-14 3-25-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M12 92q9-5 18-2q10 4 20-1q10 4 20 1q9-3 18 2l-3-6q-15 4-35 1q-20 3-35-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M4 124q11-6 23-2q12 4 23-1q11 4 23 1q12-4 23 2l-3-6q-20 5-43 1q-23 4-43-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M30 66q20 10 40-2M20 102q30 12 60-3' fill='none' stroke='%23f7d36b' stroke-width='1.6' stroke-dasharray='3 3' opacity='.9'/%3E %3Ccircle cx='40' cy='48' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='38.7' cy='46.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='61' cy='70' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='59.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='33' cy='82' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='31.7' cy='80.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='55' cy='98' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='53.7' cy='96.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='24' cy='110' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='22.7' cy='108.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='74' cy='108' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='72.7' cy='106.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='47' cy='70' r='4.2' fill='%23fff3c4'/%3E%3Ccircle cx='45.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='68' cy='52' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='66.7' cy='50.6' r='1.3' fill='%23fff' opacity='.7'/%3E %3Cpolygon points='50.0,2.0 52.7,9.3 60.5,9.6 54.4,14.4 56.5,21.9 50.0,17.6 43.5,21.9 45.6,14.4 39.5,9.6 47.3,9.3' fill='%23ffd54a' stroke='%23b8860b' stroke-width='1'/%3E %3C/svg%3E") right 3% top 3% / calc(var(--u) * 0.8) auto no-repeat,
+    radial-gradient(28% 22% at 0 100%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.55) 55%, transparent 72%),
+    radial-gradient(28% 22% at 100% 100%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.55) 55%, transparent 72%),
+    radial-gradient(24% 18% at 0 0, rgba(255, 255, 255, 0.75), transparent 72%),
+    radial-gradient(24% 18% at 100% 0, rgba(255, 255, 255, 0.75), transparent 72%);
+}
+.xmas .bcenter .logo {
+  position: relative;
+}
+.xmas .bcenter .logo::after {
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: -0.32em;
+  height: 0.38em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 22' preserveAspectRatio='none'%3E %3Cpath d='M0 12Q2 3 12 4Q22 0 34 4Q46 1 58 5Q70 0 84 4Q98 1 110 4Q124 0 138 4Q150 1 162 4Q176 0 188 4Q198 3 200 12L200 14Q196 16 192 14Q190 21 185 21Q180 21 180 15Q160 17 140 15Q137 19 133 19Q129 19 128 15Q100 17 76 15Q74 22 68 22Q63 22 62 15Q40 17 20 15Q17 19 13 19Q9 19 8 14Q3 15 0 14Z' fill='%23fbfdff'/%3E %3Cpath d='M4 9Q20 4 40 7Q70 3 100 7Q130 3 160 7Q180 4 196 9' fill='none' stroke='%23dbe7f3' stroke-width='1.2'/%3E %3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  opacity: 0.95;
+}
+
+/* ukázat vánoční prvky, které jsou v kódu vždy */
+.xmas .xhat {
+  display: inline;
+}
+.xmas .xgreet {
+  display: table;
+}
+
+/* mikulášská čepice na figurkách */
+.xmas .tok:not(.ghost)::after {
+  content: '';
+  position: absolute;
+  left: 30%;
+  top: -36%;
+  width: 82%;
+  height: 66%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E %3Cpath d='M4 24C6 10 16 2 28 4c6 1 9 6 9 11l-5 1c-1-4-3-6-6-6-7 0-12 6-14 14z' fill='%23d42a2a' stroke='%237a1010' stroke-width='1.2'/%3E %3Cpath d='M4 24C6 10 16 2 28 4c-8 3-13 10-15 20z' fill='%23a51c1c' opacity='.5'/%3E %3Crect x='1' y='20.5' width='26' height='8.5' rx='4.2' fill='%23fbfbf7' stroke='%23b9c2cc' stroke-width='1'/%3E %3Ccircle cx='34.5' cy='18' r='4.6' fill='%23fbfbf7' stroke='%23b9c2cc' stroke-width='1'/%3E %3C/svg%3E") 0 0 / contain no-repeat;
+  transform: rotate(14deg);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+}
+
+/* balíčky karet zabalené jako dárky */
+.xmas .deck-face {
+  position: relative;
+  --rb: max(4px, calc(var(--u) * 0.11));
+  background: linear-gradient(90deg, transparent calc(50% - var(--rb)), #b8860b calc(50% - var(--rb)), #f7d36b calc(50% - var(--rb) + 1px), #f0c04a calc(50% + var(--rb) - 1px), #b8860b calc(50% + var(--rb)), transparent 0),
+    linear-gradient(180deg, transparent calc(50% - var(--rb)), #b8860b calc(50% - var(--rb)), #f7d36b calc(50% - var(--rb) + 1px), #f0c04a calc(50% + var(--rb) - 1px), #b8860b calc(50% + var(--rb)), transparent 0),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E %3Cg stroke='%23fff' stroke-width='1' stroke-linecap='round' opacity='.38'%3E %3Cpath d='M6 2.5v7M2.97 4.25l6.06 3.5M2.97 7.75l6.06-3.5'/%3E %3Cpath d='M18 14.5v7M14.97 16.25l6.06 3.5M14.97 19.75l6.06-3.5'/%3E %3C/g%3E%3Ccircle cx='18' cy='5' r='1' fill='%23fff' opacity='.4'/%3E%3Ccircle cx='5' cy='18' r='1' fill='%23fff' opacity='.4'/%3E %3C/svg%3E") 0 0 / max(14px, calc(var(--u) * 0.34)) auto, var(--dc);
+}
+.xmas .deck-face b {
+  position: relative;
+  z-index: 1;
+  background: #fffaf0;
+  color: var(--dc);
+  text-shadow: none;
+  padding: 1px 4px;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.xmas .deck-face::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 78%;
+  aspect-ratio: 44 / 24;
+  transform: translate(-50%, -62%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 24'%3E %3Cpath d='M22 17C16 4 3 2 4 10c1 6 11 8 18 7zM22 17c6-13 19-15 18-7-1 6-11 8-18 7z' fill='%23f7d36b' stroke='%23a0730f' stroke-width='1.2'/%3E %3Cpath d='M22 17c-4-6-10-9-14-8M22 17c4-6 10-9 14-8' fill='none' stroke='%23a0730f' stroke-width='.9' opacity='.6'/%3E %3Cpath d='M19 17l-6 7M25 17l6 7' stroke='%23f0c04a' stroke-width='3.2' stroke-linecap='round'/%3E %3Cellipse cx='22' cy='17' rx='4.2' ry='3.6' fill='%23e9b23c' stroke='%23a0730f' stroke-width='1'/%3E %3C/svg%3E") 0 0 / contain no-repeat;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+}
+
+/* sníh na panelech a horní liště ve hře */
+.xmas .side {
+  padding-top: 10px;
+}
+.xmas .panel,
+.xmas .topbar {
+  position: relative;
+}
+.xmas .panel::before,
+.xmas .topbar::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: -8px;
+  height: 18px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 22' preserveAspectRatio='none'%3E %3Cpath d='M0 12Q2 3 12 4Q22 0 34 4Q46 1 58 5Q70 0 84 4Q98 1 110 4Q124 0 138 4Q150 1 162 4Q176 0 188 4Q198 3 200 12L200 14Q196 16 192 14Q190 21 185 21Q180 21 180 15Q160 17 140 15Q137 19 133 19Q129 19 128 15Q100 17 76 15Q74 22 68 22Q63 22 62 15Q40 17 20 15Q17 19 13 19Q9 19 8 14Q3 15 0 14Z' fill='%23fbfdff'/%3E %3Cpath d='M4 9Q20 4 40 7Q70 3 100 7Q130 3 160 7Q180 4 196 9' fill='none' stroke='%23dbe7f3' stroke-width='1.2'/%3E %3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 2px rgba(30, 60, 90, 0.18));
+  pointer-events: none;
+}
+.xmas .me-panel::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  top: -5px;
+  width: 54px;
+  height: 37px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 60'%3E %3Cpath transform='translate(40 30) rotate(200)' d='M0 0c6-4 10 2 16-2-1 5 4 7 8 6-3 4 0 8 4 9-5 2-5 7-2 10-5-1-8 2-10 5-1-5-7-6-10-4 1-5-3-8-7-8 4-3 3-8 1-11z' fill='%231f7a3d' stroke='%230f4d24' stroke-width='1'/%3E %3Cpath transform='translate(46 26) rotate(-25)' d='M0 0c6-4 10 2 16-2-1 5 4 7 8 6-3 4 0 8 4 9-5 2-5 7-2 10-5-1-8 2-10 5-1-5-7-6-10-4 1-5-3-8-7-8 4-3 3-8 1-11z' fill='%232a8f48' stroke='%230f4d24' stroke-width='1'/%3E %3Ccircle cx='42' cy='30' r='6' fill='%23d42a2a'/%3E%3Ccircle cx='51' cy='33' r='5.5' fill='%23c62828'/%3E%3Ccircle cx='45' cy='39' r='5.5' fill='%23e53935'/%3E %3Ccircle cx='40' cy='28' r='1.8' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='49' cy='31' r='1.6' fill='%23fff' opacity='.6'/%3E %3C/svg%3E") 0 0 / contain no-repeat;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+  pointer-events: none;
+}
+
+/* sáně se soby na noční obloze */
+.xsleigh {
+  position: fixed;
+  left: 0;
+  top: var(--y, 10vh);
+  z-index: -1;
+  width: 230px;
+  height: 75px;
+  pointer-events: none;
+  animation: xfly 16s linear forwards;
+}
+.xsleigh i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 84'%3E %3Cg fill='%23ffe9a8'%3E%3Cpolygon points='6.0,46.5 6.8,48.9 9.3,48.9 7.3,50.4 8.1,52.8 6.0,51.4 3.9,52.8 4.7,50.4 2.7,48.9 5.2,48.9' opacity='.5'/%3E%3Cpolygon points='14.0,35.4 14.6,37.2 16.5,37.2 15.0,38.3 15.5,40.1 14.0,39.0 12.5,40.1 13.0,38.3 11.5,37.2 13.4,37.2' opacity='.4'/%3E%3Ccircle cx='3' cy='62' r='1.2' opacity='.5'/%3E%3Ccircle cx='12' cy='58' r='.9' opacity='.6'/%3E%3C/g%3E %3Cpath d='M82 40Q105 30 130 36T176 30T222 26' fill='none' stroke='%23f7d36b' stroke-width='1.3'/%3E %3Cg%3E %3Cpath d='M120 49l-10 4M118 47l-9 8M139 50l9 5M137 51l7 9' stroke='%238a5a2e' stroke-width='3' stroke-linecap='round'/%3E %3Cpath d='M115 43q-5-3-4 2' fill='%23fff' stroke='%23e8dccb' stroke-width='.6'/%3E %3Cellipse cx='130' cy='46' rx='15' ry='7' fill='%238a5a2e'/%3E %3Cellipse cx='129' cy='48.5' rx='11' ry='3.6' fill='%23c89a68' opacity='.65'/%3E %3Cpath d='M139 42L146 32L151 34L144 47z' fill='%238a5a2e'/%3E %3Cpath d='M140 42l5 -6' stroke='%23c62828' stroke-width='2.6'/%3E%3Ccircle cx='142' cy='40' r='1.7' fill='%23f7d36b'/%3E %3Cellipse cx='152' cy='33' rx='6.5' ry='3.6' transform='rotate(14 152 33)' fill='%238a5a2e'/%3E %3Ccircle cx='158' cy='34.5' r='1.5' fill='%233a2414'/%3E%3Ccircle cx='152' cy='31.5' r='.9' fill='%231d120a'/%3E %3Cpath d='M148 31l-6 -4' stroke='%238a5a2e' stroke-width='2.4' stroke-linecap='round'/%3E %3Cpath d='M149 30l-2 -9m.6 3.5l-4 -2m3.2 -4.5l-3 -2M151 30l2 -8m-.6 3l4 -2m-2.4 -4l3 -2.5' fill='none' stroke='%235a3a1a' stroke-width='1.5' stroke-linecap='round'/%3E %3C/g%3E%3Cg%3E %3Cpath d='M166 43l-10 4M164 41l-9 8M185 44l9 5M183 45l7 9' stroke='%238a5a2e' stroke-width='3' stroke-linecap='round'/%3E %3Cpath d='M161 37q-5-3-4 2' fill='%23fff' stroke='%23e8dccb' stroke-width='.6'/%3E %3Cellipse cx='176' cy='40' rx='15' ry='7' fill='%238a5a2e'/%3E %3Cellipse cx='175' cy='42.5' rx='11' ry='3.6' fill='%23c89a68' opacity='.65'/%3E %3Cpath d='M185 36L192 26L197 28L190 41z' fill='%238a5a2e'/%3E %3Cpath d='M186 36l5 -6' stroke='%23c62828' stroke-width='2.6'/%3E%3Ccircle cx='188' cy='34' r='1.7' fill='%23f7d36b'/%3E %3Cellipse cx='198' cy='27' rx='6.5' ry='3.6' transform='rotate(14 198 27)' fill='%238a5a2e'/%3E %3Ccircle cx='204' cy='28.5' r='1.5' fill='%233a2414'/%3E%3Ccircle cx='198' cy='25.5' r='.9' fill='%231d120a'/%3E %3Cpath d='M194 25l-6 -4' stroke='%238a5a2e' stroke-width='2.4' stroke-linecap='round'/%3E %3Cpath d='M195 24l-2 -9m.6 3.5l-4 -2m3.2 -4.5l-3 -2M197 24l2 -8m-.6 3l4 -2m-2.4 -4l3 -2.5' fill='none' stroke='%235a3a1a' stroke-width='1.5' stroke-linecap='round'/%3E %3C/g%3E%3Cg%3E %3Cpath d='M212 37l-10 4M210 35l-9 8M231 38l9 5M229 39l7 9' stroke='%238a5a2e' stroke-width='3' stroke-linecap='round'/%3E %3Cpath d='M207 31q-5-3-4 2' fill='%23fff' stroke='%23e8dccb' stroke-width='.6'/%3E %3Cellipse cx='222' cy='34' rx='15' ry='7' fill='%238a5a2e'/%3E %3Cellipse cx='221' cy='36.5' rx='11' ry='3.6' fill='%23c89a68' opacity='.65'/%3E %3Cpath d='M231 30L238 20L243 22L236 35z' fill='%238a5a2e'/%3E %3Cpath d='M232 30l5 -6' stroke='%23c62828' stroke-width='2.6'/%3E%3Ccircle cx='234' cy='28' r='1.7' fill='%23f7d36b'/%3E %3Cellipse cx='244' cy='21' rx='6.5' ry='3.6' transform='rotate(14 244 21)' fill='%238a5a2e'/%3E %3Ccircle cx='250' cy='22.5' r='1.5' fill='%233a2414'/%3E%3Ccircle cx='244' cy='19.5' r='.9' fill='%231d120a'/%3E %3Cpath d='M240 19l-6 -4' stroke='%238a5a2e' stroke-width='2.4' stroke-linecap='round'/%3E %3Cpath d='M241 18l-2 -9m.6 3.5l-4 -2m3.2 -4.5l-3 -2M243 18l2 -8m-.6 3l4 -2m-2.4 -4l3 -2.5' fill='none' stroke='%235a3a1a' stroke-width='1.5' stroke-linecap='round'/%3E %3C/g%3E %3Cpath d='M18 70H84q12 0 12-11' fill='none' stroke='%23f7c948' stroke-width='3' stroke-linecap='round'/%3E %3Cpath d='M32 60v10M70 60v10' stroke='%23f7c948' stroke-width='2.4'/%3E %3Cpath d='M38 30c-8-14 2-20 12-16 6 2 8 10 2 16z' fill='%237a5230'/%3E%3Cpath d='M41 18l-4 -6M45 16l4 -6' stroke='%235a3a1a' stroke-width='1.4'/%3E %3Crect x='30' y='20' width='9' height='9' fill='%232e9d4f' transform='rotate(-12 34 24)'/%3E%3Crect x='33.5' y='19' width='2' height='10' fill='%23f7d36b' transform='rotate(-12 34 24)'/%3E %3Ccircle cx='62' cy='22' r='6.5' fill='%23f6c9a0'/%3E %3Cpath d='M55 22q7 12 14 0q-1 6-7 9q-6-3-7-9z' fill='%23fbfdff'/%3E %3Cpath d='M55 20q0-10 10-9 4 1 4 7z' fill='%23d42a2a'/%3E%3Cpath d='M56 15q-6-3-10 2' stroke='%23d42a2a' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E %3Ccircle cx='45.5' cy='17.5' r='2.6' fill='%23fbfdff'/%3E%3Crect x='54' y='17.5' width='16' height='3.4' rx='1.7' fill='%23fbfdff'/%3E %3Ccircle cx='64.5' cy='21' r='.9' fill='%233a2414'/%3E %3Cpath d='M50 46q0-14 12-15 10 1 11 15z' fill='%23d42a2a'/%3E %3Cpath d='M68 36l10 3' stroke='%23d42a2a' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='80' cy='39.5' r='2.4' fill='%232a2a2a'/%3E %3Cpath d='M24 38q-6-16 6-16 6 1 4 9-1 5 2 7z' fill='%23c62828' stroke='%237a1010' stroke-width='1'/%3E %3Cpath d='M24 38Q26 60 44 60H80q9 0 9-10V42q-6 4-14 4H38q-8 0-14-8z' fill='%23d42a2a' stroke='%237a1010' stroke-width='1.2'/%3E %3Cpath d='M30 46q4 8 14 8h36' fill='none' stroke='%23f7d36b' stroke-width='1.6'/%3E %3Ccircle cx='60' cy='52' r='2.2' fill='%23f7d36b'/%3E %3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 0 8px rgba(255, 236, 180, 0.35));
+  animation: xbob 1.7s ease-in-out infinite alternate;
+}
+@keyframes xfly {
+  from {
+    transform: translate(-260px, 40px) rotate(-5deg);
+  }
+  to {
+    transform: translate(calc(100vw + 40px), -30px) rotate(-2deg);
+  }
+}
+@keyframes xbob {
+  to {
+    transform: translateY(-9px);
+  }
+}
+
+/* mobil a tablet: menší světýlka a scéna */
+@media (max-width: 960px) {
+  .xmas .board-wrap::after {
+    --t: 7px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 7' width='88' height='7'%3E%3Ccircle cx='11' cy='3.5' r='3.4' fill='%23ff4b4b' opacity='.35'/%3E%3Ccircle cx='11' cy='3.5' r='1.9' fill='%23ff4b4b'/%3E%3Ccircle cx='10.2' cy='2.7' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='33' cy='3.5' r='3.4' fill='%23ffd54a' opacity='.35'/%3E%3Ccircle cx='33' cy='3.5' r='1.9' fill='%23ffd54a'/%3E%3Ccircle cx='32.2' cy='2.7' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='55' cy='3.5' r='3.4' fill='%233ddc6a' opacity='.35'/%3E%3Ccircle cx='55' cy='3.5' r='1.9' fill='%233ddc6a'/%3E%3Ccircle cx='54.2' cy='2.7' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='77' cy='3.5' r='3.4' fill='%234db3ff' opacity='.35'/%3E%3Ccircle cx='77' cy='3.5' r='1.9' fill='%234db3ff'/%3E%3Ccircle cx='76.2' cy='2.7' r='0.6' fill='%23fff' opacity='.8'/%3E%3C/svg%3E") 0 0 / 51px var(--t) repeat-x, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 7' width='88' height='7'%3E%3Ccircle cx='11' cy='3.5' r='3.4' fill='%23ff4b4b' opacity='.35'/%3E%3Ccircle cx='11' cy='3.5' r='1.9' fill='%23ff4b4b'/%3E%3Ccircle cx='10.2' cy='2.7' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='33' cy='3.5' r='3.4' fill='%23ffd54a' opacity='.35'/%3E%3Ccircle cx='33' cy='3.5' r='1.9' fill='%23ffd54a'/%3E%3Ccircle cx='32.2' cy='2.7' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='55' cy='3.5' r='3.4' fill='%233ddc6a' opacity='.35'/%3E%3Ccircle cx='55' cy='3.5' r='1.9' fill='%233ddc6a'/%3E%3Ccircle cx='54.2' cy='2.7' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='77' cy='3.5' r='3.4' fill='%234db3ff' opacity='.35'/%3E%3Ccircle cx='77' cy='3.5' r='1.9' fill='%234db3ff'/%3E%3Ccircle cx='76.2' cy='2.7' r='0.6' fill='%23fff' opacity='.8'/%3E%3C/svg%3E") 25px 100% / 51px var(--t) repeat-x,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 88' width='7' height='88'%3E%3Ccircle cx='3.5' cy='11' r='3.4' fill='%23ff4b4b' opacity='.35'/%3E%3Ccircle cx='3.5' cy='11' r='1.9' fill='%23ff4b4b'/%3E%3Ccircle cx='2.7' cy='10.2' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='3.5' cy='33' r='3.4' fill='%23ffd54a' opacity='.35'/%3E%3Ccircle cx='3.5' cy='33' r='1.9' fill='%23ffd54a'/%3E%3Ccircle cx='2.7' cy='32.2' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='3.5' cy='55' r='3.4' fill='%233ddc6a' opacity='.35'/%3E%3Ccircle cx='3.5' cy='55' r='1.9' fill='%233ddc6a'/%3E%3Ccircle cx='2.7' cy='54.2' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='3.5' cy='77' r='3.4' fill='%234db3ff' opacity='.35'/%3E%3Ccircle cx='3.5' cy='77' r='1.9' fill='%234db3ff'/%3E%3Ccircle cx='2.7' cy='76.2' r='0.6' fill='%23fff' opacity='.8'/%3E%3C/svg%3E") 0 13px / var(--t) 51px repeat-y, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 88' width='7' height='88'%3E%3Ccircle cx='3.5' cy='11' r='3.4' fill='%23ff4b4b' opacity='.35'/%3E%3Ccircle cx='3.5' cy='11' r='1.9' fill='%23ff4b4b'/%3E%3Ccircle cx='2.7' cy='10.2' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='3.5' cy='33' r='3.4' fill='%23ffd54a' opacity='.35'/%3E%3Ccircle cx='3.5' cy='33' r='1.9' fill='%23ffd54a'/%3E%3Ccircle cx='2.7' cy='32.2' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='3.5' cy='55' r='3.4' fill='%233ddc6a' opacity='.35'/%3E%3Ccircle cx='3.5' cy='55' r='1.9' fill='%233ddc6a'/%3E%3Ccircle cx='2.7' cy='54.2' r='0.6' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='3.5' cy='77' r='3.4' fill='%234db3ff' opacity='.35'/%3E%3Ccircle cx='3.5' cy='77' r='1.9' fill='%234db3ff'/%3E%3Ccircle cx='2.7' cy='76.2' r='0.6' fill='%23fff' opacity='.8'/%3E%3C/svg%3E") 100% 38px / var(--t) 51px repeat-y;
+    animation-name: xlights-s;
+  }
+  @keyframes xlights-s {
+    to {
+      background-position: 51px 0, 76px 100%, 0 64px, 100% 89px;
+    }
+  }
+}
+@media (max-width: 640px) {
+  .xsleigh {
+    width: 160px;
+    height: 52px;
+  }
+  .xmas .home-screen::before,
+  .xmas .lobby-screen::before {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 114'%3E %3Cdefs%3E%3CradialGradient id='b' cx='.35' cy='.35' r='.7'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.25' stop-color='%23e53935'/%3E%3Cstop offset='1' stop-color='%237a1010'/%3E%3C/radialGradient%3E%3C/defs%3E %3Cline x1='22' y1='0' x2='22' y2='70' stroke='%23e8d9a8' stroke-width='1.2'/%3E %3Crect x='16' y='70' width='12' height='6' rx='1.5' fill='%23d9a034'/%3E %3Ccircle cx='22' cy='90' r='17' fill='url(%23b)'/%3E %3Cpath d='M6 90q16 6 32 0' fill='none' stroke='%23fff3c4' stroke-width='1.5' opacity='.6'/%3E %3C/svg%3E") 4% 0 / 32px auto no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 84'%3E %3Cdefs%3E%3CradialGradient id='b' cx='.35' cy='.35' r='.7'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.25' stop-color='%23f7d36b'/%3E%3Cstop offset='1' stop-color='%238a5f08'/%3E%3C/radialGradient%3E%3C/defs%3E %3Cline x1='22' y1='0' x2='22' y2='40' stroke='%23e8d9a8' stroke-width='1.2'/%3E %3Crect x='16' y='40' width='12' height='6' rx='1.5' fill='%23d9a034'/%3E %3Ccircle cx='22' cy='60' r='17' fill='url(%23b)'/%3E %3Cpath d='M6 60q16 6 32 0' fill='none' stroke='%23fff3c4' stroke-width='1.5' opacity='.6'/%3E %3C/svg%3E") 15% 0 / 24px auto no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 99'%3E %3Cdefs%3E%3CradialGradient id='b' cx='.35' cy='.35' r='.7'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.25' stop-color='%234db3ff'/%3E%3Cstop offset='1' stop-color='%23123a7a'/%3E%3C/radialGradient%3E%3C/defs%3E %3Cline x1='22' y1='0' x2='22' y2='55' stroke='%23e8d9a8' stroke-width='1.2'/%3E %3Crect x='16' y='55' width='12' height='6' rx='1.5' fill='%23d9a034'/%3E %3Ccircle cx='22' cy='75' r='17' fill='url(%23b)'/%3E %3Cpath d='M6 75q16 6 32 0' fill='none' stroke='%23fff3c4' stroke-width='1.5' opacity='.6'/%3E %3C/svg%3E") 85% 0 / 28px auto no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 144'%3E %3Cdefs%3E%3CradialGradient id='b' cx='.35' cy='.35' r='.7'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.25' stop-color='%232fae5a'/%3E%3Cstop offset='1' stop-color='%230c3d1c'/%3E%3C/radialGradient%3E%3C/defs%3E %3Cline x1='22' y1='0' x2='22' y2='100' stroke='%23e8d9a8' stroke-width='1.2'/%3E %3Crect x='16' y='100' width='12' height='6' rx='1.5' fill='%23d9a034'/%3E %3Ccircle cx='22' cy='120' r='17' fill='url(%23b)'/%3E %3Cpath d='M6 120q16 6 32 0' fill='none' stroke='%23fff3c4' stroke-width='1.5' opacity='.6'/%3E %3C/svg%3E") 96% 0 / 30px auto no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E %3Crect x='43' y='116' width='14' height='20' rx='2' fill='%236b4220'/%3E %3Cpolygon points='50,14 22,58 36,56 12,92 30,90 4,124 96,124 70,90 88,92 64,56 78,58' fill='%232a8f48'/%3E %3Cpolygon points='50,14 50,124 96,124 70,90 88,92 64,56 78,58' fill='%231b6b35'/%3E %3Cpath d='M22 58q7-5 14-2q7 4 14-1q7 4 14 1q7-3 14 2l-3-6q-11 4-25 1q-14 3-25-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M12 92q9-5 18-2q10 4 20-1q10 4 20 1q9-3 18 2l-3-6q-15 4-35 1q-20 3-35-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M4 124q11-6 23-2q12 4 23-1q11 4 23 1q12-4 23 2l-3-6q-20 5-43 1q-23 4-43-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M30 66q20 10 40-2M20 102q30 12 60-3' fill='none' stroke='%23f7d36b' stroke-width='1.6' stroke-dasharray='3 3' opacity='.9'/%3E %3Ccircle cx='40' cy='48' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='38.7' cy='46.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='61' cy='70' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='59.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='33' cy='82' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='31.7' cy='80.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='55' cy='98' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='53.7' cy='96.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='24' cy='110' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='22.7' cy='108.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='74' cy='108' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='72.7' cy='106.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='47' cy='70' r='4.2' fill='%23fff3c4'/%3E%3Ccircle cx='45.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='68' cy='52' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='66.7' cy='50.6' r='1.3' fill='%23fff' opacity='.7'/%3E %3Cpolygon points='50.0,2.0 52.7,9.3 60.5,9.6 54.4,14.4 56.5,21.9 50.0,17.6 43.5,21.9 45.6,14.4 39.5,9.6 47.3,9.3' fill='%23ffd54a' stroke='%23b8860b' stroke-width='1'/%3E %3C/svg%3E") left 1% bottom 30px / 80px auto no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 120'%3E %3Cpath d='M22 70l-16-14M58 70l16-16' stroke='%236b4220' stroke-width='3' stroke-linecap='round'/%3E %3Ccircle cx='40' cy='92' r='26' fill='%23fbfdff'/%3E%3Ccircle cx='40' cy='58' r='19' fill='%23fbfdff'/%3E%3Ccircle cx='40' cy='30' r='14' fill='%23fbfdff'/%3E %3Cpath d='M24 104a26 26 0 0 0 38-4' fill='none' stroke='%23c8d6e5' stroke-width='5' opacity='.7'/%3E %3Ccircle cx='35' cy='27' r='1.8' fill='%23222'/%3E%3Ccircle cx='45' cy='27' r='1.8' fill='%23222'/%3E %3Cpath d='M40 31l11 3-11 1z' fill='%23f08a24'/%3E %3Cpath d='M26 42q14 7 28 0v6q-14 6-28 0z' fill='%23d42a2a'/%3E%3Crect x='46' y='44' width='7' height='16' rx='2' fill='%23d42a2a'/%3E %3Ccircle cx='40' cy='56' r='2' fill='%23333'/%3E%3Ccircle cx='40' cy='65' r='2' fill='%23333'/%3E %3Crect x='27' y='15' width='26' height='4' rx='1' fill='%23222'/%3E%3Crect x='31' y='0' width='18' height='17' rx='2' fill='%23222'/%3E%3Crect x='31' y='11' width='18' height='3' fill='%23d42a2a'/%3E %3C/svg%3E") right 22% bottom 30px / 46px auto no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E %3Crect x='43' y='116' width='14' height='20' rx='2' fill='%236b4220'/%3E %3Cpolygon points='50,14 22,58 36,56 12,92 30,90 4,124 96,124 70,90 88,92 64,56 78,58' fill='%23237a3e'/%3E %3Cpolygon points='50,14 50,124 96,124 70,90 88,92 64,56 78,58' fill='%23155c2d'/%3E %3Cpath d='M22 58q7-5 14-2q7 4 14-1q7 4 14 1q7-3 14 2l-3-6q-11 4-25 1q-14 3-25-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M12 92q9-5 18-2q10 4 20-1q10 4 20 1q9-3 18 2l-3-6q-15 4-35 1q-20 3-35-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M4 124q11-6 23-2q12 4 23-1q11 4 23 1q12-4 23 2l-3-6q-20 5-43 1q-23 4-43-1z' fill='%23fff' opacity='.92'/%3E %3Cpath d='M30 66q20 10 40-2M20 102q30 12 60-3' fill='none' stroke='%23f7d36b' stroke-width='1.6' stroke-dasharray='3 3' opacity='.9'/%3E %3Ccircle cx='40' cy='48' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='38.7' cy='46.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='61' cy='70' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='59.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='33' cy='82' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='31.7' cy='80.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='55' cy='98' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='53.7' cy='96.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='24' cy='110' r='4.2' fill='%23f7c948'/%3E%3Ccircle cx='22.7' cy='108.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='74' cy='108' r='4.2' fill='%234db3ff'/%3E%3Ccircle cx='72.7' cy='106.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='47' cy='70' r='4.2' fill='%23fff3c4'/%3E%3Ccircle cx='45.7' cy='68.6' r='1.3' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='68' cy='52' r='4.2' fill='%23e53935'/%3E%3Ccircle cx='66.7' cy='50.6' r='1.3' fill='%23fff' opacity='.7'/%3E %3Cpolygon points='50.0,2.0 52.7,9.3 60.5,9.6 54.4,14.4 56.5,21.9 50.0,17.6 43.5,21.9 45.6,14.4 39.5,9.6 47.3,9.3' fill='%23ffd54a' stroke='%23b8860b' stroke-width='1'/%3E %3C/svg%3E") right 1% bottom 30px / 72px auto no-repeat;
+  }
+  .xmas .home-screen .card::after,
+  .xmas .lobby-screen .card::after {
+    left: -10px;
+    top: -20px;
+    width: 64px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas .board-wrap::after {
+    animation: none;
+  }
+}

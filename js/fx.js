@@ -21,7 +21,7 @@ export function floatAt(el, text, cls = '') {
   setTimeout(() => f.remove(), 1700);
 }
 
-export function confetti(ms = 4200) {
+export function confetti(ms = 4200, palette) {
   const host = layer();
   if (!host || reducedMotion()) return;
   const c = document.createElement('canvas');
@@ -31,7 +31,7 @@ export function confetti(ms = 4200) {
   c.width = innerWidth * dpr;
   c.height = innerHeight * dpr;
   const g = c.getContext('2d');
-  const colors = ['#f7d36b', '#e3aa2f', '#e53935', '#1e88e5', '#43a047', '#ffffff', '#8e24aa', '#fb8c00'];
+  const colors = palette || ['#f7d36b', '#e3aa2f', '#e53935', '#1e88e5', '#43a047', '#ffffff', '#8e24aa', '#fb8c00'];
   const parts = Array.from({ length: 170 }, (_, k) => ({
     x: Math.random() * c.width,
     y: -Math.random() * c.height * 0.6,

@@ -305,8 +305,14 @@ select {
   width: 20px;
   height: 20px;
 }
-.icon-btn.snd[aria-pressed='false'] {
+.icon-btn.snd[aria-pressed='false'],
+.icon-btn.xbtn[aria-pressed='false'] {
   opacity: 0.65;
+}
+/* vánoční prvky jsou v kódu vždy, ukazuje je až css/xmas.css pod třídou .xmas */
+.xhat,
+.xgreet {
+  display: none;
 }
 .card .icon-btn {
   color: var(--ink-2);
@@ -566,6 +572,8 @@ body.animating .dice.can-roll {
   position: absolute;
   top: 14px;
   right: 14px;
+  display: flex;
+  gap: 8px;
 }
 .hero {
   text-align: center;
@@ -3235,6 +3243,12 @@ body:has(.overlay) #app *::after {
   }
   .rfront {
     padding: 10px 12px;
+  }
+}
+/* úzký telefon: aby se do horní lišty vešla všechna tlačítka */
+@media (max-width: 420px) {
+  .topbar {
+    gap: 5px;
   }
 }
 @media (max-width: 380px) {
