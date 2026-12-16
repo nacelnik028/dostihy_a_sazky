@@ -27,7 +27,24 @@ export const RULES = {
   jockeyRent: [0, 1000, 2000, 3000, 4000], // poplatek podle počtu vlastněných žokejů
   serviceMult: [0, 80, 200], // hod kostkou × násobek (1 služba / obě služby)
   cardServiceMult: 200, // násobek u karty „jdi k nejbližší službě“
+  maxTeamPlayers: 16, // týmová hra: kolik lidí se vejde do obou týmů dohromady
+  approveMs: 20000, // týmová hra: za jak dlouho se nákup schválí sám, když pokladník neodpoví
 };
+
+// Týmová hra: dva týmy, každý hraje jako jedna stáj (jedna figurka, jedna kasa).
+export const TEAMS = [
+  { id: 'T1', name: 'Modrý tým', color: '#1e88e5' },
+  { id: 'T2', name: 'Červený tým', color: '#e53935' },
+];
+
+// Role v týmu. Rozdělují se při spuštění hry na střídačku: pokladník, trenér, vyjednavač…
+// U kostky se střídají všichni bez ohledu na roli.
+export const ROLES = {
+  cash: { name: 'Pokladník', many: 'pokladníci', icon: '💰', desc: 'Schvaluje dražší nákupy a rozhoduje o prodeji majetku, když tým dluží.' },
+  train: { name: 'Trenér', many: 'trenéři', icon: '🏇', desc: 'Kupuje tréninky a Velké ceny, když tým stoupne na koně z vlastní celé stáje.' },
+  trade: { name: 'Vyjednavač', many: 'vyjednavači', icon: '🤝', desc: 'Jako jediný nabízí obchody soupeři a odpovídá na jeho nabídky.' },
+};
+export const ROLE_ORDER = ['cash', 'train', 'trade'];
 
 // Možnosti nastavení v lobby
 export const SETTINGS_OPTIONS = {
@@ -48,6 +65,8 @@ export const SETTINGS_OPTIONS = {
   goal: [0, 100000, 150000, 200000, 300000],
   // za kolik minut může hostitel během hry ukončit hru
   endIn: [1, 2, 5, 10, 15, 30],
+  // týmová hra: nákup dražší než tato částka musí schválit pokladník (0 = bez schvalování)
+  approval: [0, 2000, 4000, 6000],
 };
 
 // Barvy polí, které nepatří ke stájím (musí se lišit od barev stájí výše).

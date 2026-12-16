@@ -29,9 +29,11 @@ export function lastActivity(meta, active) {
 
 // Seznam členů místnosti pro pravidla databáze (jen členové smí převzít roli hostitele).
 // Vyhození hráči v něm nejsou, i když ve stavu hry zůstávají jako vyřazení.
+// V týmové hře jsou lidé v s.members (v s.players jsou týmy).
 function membersOf(s) {
   const banned = new Set(s.banned || []);
-  return Object.fromEntries(s.players.filter((p) => !banned.has(p.id)).map((p) => [p.id, true]));
+  const people = Array.isArray(s.members) && s.phase !== 'lobby' ? s.members : s.players;
+  return Object.fromEntries(people.filter((p) => !banned.has(p.id)).map((p) => [p.id, true]));
 }
 
 export async function makeBackend({ local, config }) {

@@ -4119,3 +4119,626 @@ p.center {
     display: none;
   }
 }
+
+/* ============================================================
+   Týmová hra – výběr režimu, týmy v lobby, role, hlasování, schvalování
+   ============================================================ */
+.mode-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.mode-opt {
+  appearance: none;
+  font: inherit;
+  text-align: left;
+  border: 2px solid var(--line);
+  background: #fff;
+  border-radius: 14px;
+  padding: 10px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.mode-opt b {
+  font-size: 15.5px;
+}
+.mode-opt small {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+.mode-opt.sel {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, #fff8e2, #fff);
+  box-shadow: 0 0 0 3px rgba(233, 178, 60, 0.22);
+}
+.mode-opt:hover:not(:disabled):not(.sel) {
+  border-color: var(--line-2);
+  transform: translateY(-1px);
+}
+.mode-opt:disabled {
+  cursor: default;
+}
+.mode-opt:disabled:not(.sel) {
+  opacity: 0.5;
+}
+
+.team-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+.tpick {
+  --pc: #888;
+  appearance: none;
+  font: inherit;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  border: 2px solid color-mix(in srgb, var(--pc) 25%, var(--line));
+  background: color-mix(in srgb, var(--pc) 5%, #fff);
+  border-radius: 14px;
+  padding: 8px 10px;
+  cursor: pointer;
+  color: var(--ink);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.tpick:hover:not(.sel) {
+  transform: translateY(-1px);
+}
+.tpick.sel {
+  border-color: var(--pc);
+  background: color-mix(in srgb, var(--pc) 12%, #fff);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 22%, transparent);
+}
+.tp-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.tp-txt b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tp-txt small {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+.tp-ok {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--pc);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  flex: none;
+}
+.tp-hint {
+  grid-column: 1 / -1;
+}
+
+.lb-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: start;
+}
+.lb-team {
+  --pc: #888;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--pc) 7%, var(--paper));
+  border: 1.5px solid color-mix(in srgb, var(--pc) 35%, var(--line));
+  min-width: 0;
+}
+.lbt-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 2px 4px;
+  min-width: 0;
+}
+.lbt-head b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.lbt-head .tname {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+  font-size: 14.5px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1.5px dashed color-mix(in srgb, var(--pc) 45%, var(--line-2));
+  background: rgba(255, 255, 255, 0.7);
+}
+.lbt-n {
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  padding: 0 7px;
+  display: grid;
+  place-items: center;
+  background: var(--pc);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+}
+.lb-team .lb-pl {
+  padding: 6px 7px;
+  gap: 7px;
+}
+.lb-team .lb-pl .tok.md {
+  width: 30px;
+  height: 30px;
+}
+.lb-team .lb-pl .tag {
+  display: none;
+}
+.lb-team .lb-pl.empty {
+  justify-content: center;
+}
+.x-mini.mv {
+  color: var(--ink-2);
+}
+.x-mini.mv:hover {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+/* role */
+.me-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.me-who {
+  font-weight: 700;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+.role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+  background: var(--paper-3);
+  color: var(--ink-2);
+  cursor: help;
+}
+.role-chip.r-cash {
+  background: #fdeaae;
+  color: #6b4a00;
+}
+.role-chip.r-train {
+  background: #e6defa;
+  color: #4c3496;
+}
+.role-chip.r-trade {
+  background: #d8ecfb;
+  color: #164f7a;
+}
+
+/* hlasování palcem */
+.vote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 7px 8px 7px 12px;
+  border-radius: 14px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+}
+.vote-q {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.vote-q small {
+  display: block;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.vbtn {
+  appearance: none;
+  font: inherit;
+  border: 2px solid var(--line);
+  background: #fff;
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: 17px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: transform 0.08s, border-color 0.15s, background 0.15s;
+}
+.vbtn b {
+  font: 800 15px var(--cond);
+  min-width: 1ch;
+}
+.vbtn:active {
+  transform: scale(0.94);
+}
+.vbtn.up.on {
+  border-color: #3daa5c;
+  background: #e5f6e9;
+}
+.vbtn.down.on {
+  border-color: var(--red);
+  background: #fde7e3;
+}
+.vote.ro {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.vote.ro .vote-q {
+  flex: none;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-right: 4px;
+}
+.vote-n {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 15px;
+  margin-right: 8px;
+  min-width: 0;
+}
+.vote-n b {
+  font: 800 16px var(--cond);
+}
+.vote-n small {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 14em;
+}
+.vote-n.up b {
+  color: #1f8a3e;
+}
+.vote-n.down b {
+  color: var(--red);
+}
+
+/* schvalování nákupu */
+.alert.approve {
+  background: linear-gradient(180deg, #fff8e2, #fdefc4);
+  border-color: #efd590;
+  border-left-color: var(--gold);
+}
+.cnote.approve b {
+  font-variant-numeric: tabular-nums;
+}
+.m-approve .btn-row.decide {
+  margin-top: 6px;
+}
+
+/* týmy ve hře: řádek týmu je stejný jako řádek hráče, lidé týmu jsou jeho poslední řádek */
+.pl.team {
+  grid-template-areas: 'tok main money' 'tok assets assets' 'crew crew crew';
+}
+.pl.team .tm-list {
+  grid-area: crew;
+  padding: 0;
+  margin-top: 2px;
+}
+.tm-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 9px 3px 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  max-width: 100%;
+}
+.tm .online {
+  width: 7px;
+  height: 7px;
+}
+.tm.off {
+  color: var(--muted);
+  background: var(--paper-2);
+}
+.tm.me {
+  border-color: var(--gold);
+}
+.tm.rolling {
+  border-color: var(--pc);
+  background: color-mix(in srgb, var(--pc) 14%, #fff);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc) 25%, transparent);
+  font-weight: 800;
+}
+.tm-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm small {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-weight: 700;
+}
+.tm-dice {
+  animation: diceWiggle 1.4s ease-in-out infinite;
+  display: inline-block;
+}
+@keyframes diceWiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(14deg);
+  }
+}
+.tm .kick-mini {
+  width: 20px;
+  height: 20px;
+  font-size: 10px;
+  margin-left: 2px;
+}
+.tm.big {
+  display: flex;
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: 14px;
+  width: 100%;
+}
+.tm.big .btn.link {
+  margin-left: auto;
+  padding: 2px 4px;
+}
+.m-player .tm-list {
+  padding: 0;
+}
+small.off {
+  color: var(--muted);
+  font-weight: 600;
+}
+.pu {
+  font-weight: 700;
+  color: inherit;
+}
+.tb-team {
+  opacity: 0.8;
+  font-size: 0.9em;
+}
+.banner-in b em {
+  display: block;
+  font: 600 max(12px, calc(var(--u) * 0.2)) var(--ui);
+  font-style: normal;
+  opacity: 0.85;
+}
+.lb-crew {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: normal;
+}
+@media (max-width: 480px) {
+  .lb-teams,
+  .team-pick,
+  .mode-pick {
+    grid-template-columns: 1fr;
+  }
+}
+.deed-mini.still {
+  animation: none;
+}
+
+/* ============================================================
+   Chat (pod průběhem hry)
+   ============================================================ */
+.logcol {
+  gap: 12px;
+}
+.logcol .log-panel {
+  flex: 1.4;
+}
+.chat-panel {
+  flex: 1;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+}
+.chat-panel .ph {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-tabs {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  min-width: 0;
+}
+.ctab {
+  appearance: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink-2);
+  border-radius: 999px;
+  padding: 3px 9px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ctab.sel {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.cbadge {
+  font-style: normal;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  padding: 0 5px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--red);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.chat {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 2px 6px;
+  overscroll-behavior: contain;
+}
+.chat-empty {
+  margin: auto 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 10px;
+}
+.cm {
+  --pc: #9b8f74;
+  align-self: flex-start;
+  max-width: 88%;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--pc);
+  border-radius: 4px 14px 14px 14px;
+  padding: 5px 10px 6px;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.cm.me {
+  align-self: flex-end;
+  background: #fff6d6;
+  border-color: #f0dc9c;
+  border-left-width: 1px;
+  border-right: 3px solid var(--pc);
+  border-radius: 14px 4px 14px 14px;
+}
+.cm-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.cm-head b {
+  color: color-mix(in srgb, var(--pc) 70%, #000);
+}
+.cm-head time {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.chat-form {
+  display: flex;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  border: 1.5px solid var(--line-2);
+  background: #fff;
+}
+.chat-form input:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(233, 178, 60, 0.22);
+}
+.chat-form input:disabled {
+  background: var(--paper-2);
+}
+@media (max-width: 1240px) {
+  .logcol {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .logcol .log-panel,
+  .chat-panel {
+    flex: 1;
+    min-width: 0;
+  }
+  .chat-panel {
+    max-height: 420px;
+    min-height: 300px;
+  }
+}
+@media (max-width: 960px) {
+  .logcol {
+    flex-direction: column;
+  }
+  .chat-panel {
+    order: -1;
+    height: 340px;
+    min-height: 0;
+  }
+}

@@ -2,7 +2,10 @@
 //  Herní logika. Nepracuje s DOM ani se sítí.
 //  Stav hry je jeden JSON objekt; akce ho mění přes applyAction().
 // ============================================================
-import { BOARD, STABLES, RULES, CARDS, DECKS, PLAYER_COLORS, SETTINGS_OPTIONS } from './config.js';
+import { BOARD, STABLES, RULES, CARDS, DECKS, PLAYER_COLORS, SETTINGS_OPTIONS, TEAMS, ROLES, ROLE_ORDER } from './config.js';
+
+export const CHAT_MAX = 200; // znaků na zprávu
+const CHAT_KEEP = 60; // zpráv ve stavu hry
 
 // ---------- pomocné tabulky ----------
 function indexesOf(type) {
@@ -24,7 +27,12 @@ export function fmtN(n) {
 }
 export const fmt = (n) => fmtN(n) + ' Kč';
 export const cardText = (c) => c.t.replace(/\{(\d+)\}/g, (_, n) => BOARD[+n].name);
-const pn = (id) => `{p:${id}}`;
+// {p:id} = hráč, tým nebo člen týmu (barevný štítek), {u:id} = jen jméno člena týmu
+const tag = (id) => `{p:${id}}`;
+// Kdo právě v týmové hře jedná – applyAction ho nastaví po dobu jedné akce, aby průběh hry
+// psal „Modrý tým (Petra) kupuje…“. Mimo akci je null.
+let BY = null;
+const pn = (id) => (BY && BY.team === id ? `${tag(id)} ({u:${BY.uid}})` : tag(id));
 
 // ---------- ceny ----------
 export const trainingCost = (i) => RULES.trainingCost[BOARD[i].stable];
@@ -43,6 +51,120 @@ function ban(s, id) {
 }
 export const ownsStable = (s, pid, st) => STABLE_SQ[st].every((j) => s.owner[j] === pid);
 export const debtOf = (s, pid) => s.debts.filter((d) => d.d === pid).reduce((x, d) => x + d.a, 0);
+
+// ---------- týmová hra ----------
+// V lobby jsou lidé v s.players (každý s polem team). Po spuštění týmové hry jsou v s.players
+// dva týmy (mají peníze, figurku a majetek jako běžní hráči) a lidé jsou v s.members
+// jako členové týmů s rolí. Herní pravidla tak pracují s týmy úplně stejně jako s hráči.
+export const isTeams = (s) => !!s && s.mode === 'teams';
+export const teamPlay = (s) => isTeams(s) && s.phase !== 'lobby' && Array.isArray(s.members);
+// skuteční lidé ve hře (v týmové hře členové, jinak hráči)
+export const people = (s) => (teamPlay(s) ? s.members : s.players);
+export const person = (s, uid) => people(s).find((p) => p.id === uid) || null;
+export const inGame = (s, uid) => !!person(s, uid) && !isBanned(s, uid);
+export const memberOf = (s, uid) => (teamPlay(s) ? s.members.find((m) => m.id === uid) || null : null);
+// za koho člověk hraje: v týmové hře id jeho týmu, jinak on sám
+export function pidOf(s, uid) {
+  if (!teamPlay(s)) return uid;
+  const m = memberOf(s, uid);
+  return m && !isBanned(s, uid) ? m.team : null;
+}
+// jméno a barva pro štítky v průběhu hry: hráč, tým i člen týmu (i po odvetě)
+export const whoP = (s, id) =>
+  getP(s, id) || (s.members || []).find((m) => m.id === id) || (s.teams || []).find((t) => t.id === id) || null;
+export const teamMembers = (s, tid) => (s.members || []).filter((m) => m.team === tid && !isBanned(s, m.id));
+const isOn = (online, id) => !online || online.has(id);
+
+// Kdo smí v týmu dělat danou věc. Role: roll (hráč u kostky), cash, train, trade (viz ROLES).
+// online = Set uid připojených lidí (bez něj se všichni berou jako online).
+// Když z role není nikdo online, její práva přebírá hráč u kostky; když tým není na tahu
+// nebo hráč u kostky chybí, kdokoli z týmu.
+export function roleError(s, uid, role, online) {
+  if (!teamPlay(s)) return null;
+  const m = memberOf(s, uid);
+  if (!m || isBanned(s, uid)) return 'Nejsi ve hře.';
+  const t = getP(s, m.team);
+  if (!t || t.bankrupt) return 'Tvůj tým už není ve hře.';
+  const onTurn = s.phase === 'playing' && curP(s).id === t.id;
+  const roller = onTurn ? memberOf(s, s.roller) : null;
+  const rollerHere = !!roller && !isBanned(s, roller.id) && isOn(online, roller.id);
+  if (role === 'roll') {
+    if (!onTurn) return 'Tvůj tým není na tahu.';
+    if (rollerHere && roller.id !== uid) return `U kostky je teď ${roller.name}.`;
+    return null;
+  }
+  if (m.role === role) return null;
+  const R = ROLES[role];
+  const holders = teamMembers(s, t.id).filter((x) => x.role === role && isOn(online, x.id));
+  if (holders.length) return `To má na starosti ${holders.length > 1 ? R.many : R.name.toLowerCase()}: ${holders.map((x) => x.name).join(', ')}.`;
+  if (rollerHere && roller.id !== uid) return `${R.name} není online – rozhoduje hráč u kostky (${roller.name}).`;
+  return null;
+}
+
+// pořadí, v jakém tým přijde ke kostce (od příštího hráče; offline hráče hra při střídání přeskočí)
+export function rollQueue(s, tid) {
+  const list = teamMembers(s, tid);
+  const t = getP(s, tid);
+  const k = list.findIndex((m) => m.id === (t && t.lastRoller));
+  return list.map((_, n) => list[(k + 1 + n) % list.length]);
+}
+
+function pickRoller(s, team, online) {
+  const list = teamMembers(s, team.id);
+  if (!list.length) {
+    s.roller = null;
+    return;
+  }
+  const k = list.findIndex((m) => m.id === team.lastRoller);
+  let pick = null;
+  for (let n = 1; n <= list.length && !pick; n++) {
+    const c = list[(k + n) % list.length];
+    if (isOn(online, c.id)) pick = c;
+  }
+  if (!pick) pick = list[(k + 1) % list.length];
+  team.lastRoller = pick.id;
+  s.roller = pick.id;
+}
+
+// O čem tým právě hlasuje palcem (rada pro toho, kdo rozhoduje). null = o ničem.
+export function voteTopic(s, tid) {
+  if (!teamPlay(s) || s.phase !== 'playing') return null;
+  if (s.trade && s.trade.to === tid) return { key: `trade:${s.trade.id}`, kind: 'trade' };
+  if (curP(s).id !== tid || s.debts.length || s.trade) return null;
+  if (s.approval) return { key: `buy:${s.turnNo}:${s.approval.i}`, kind: 'buy', i: s.approval.i };
+  if (s.stage === 'buy') return { key: `buy:${s.turnNo}:${s.buySq}`, kind: 'buy', i: s.buySq };
+  const i = s.landSq;
+  if (s.stage === 'done' && i !== null && i !== undefined && s.owner[i] === tid && BOARD[i].type === 'horse' && ownsStable(s, tid, BOARD[i].stable) && s.level[i] < 5)
+    return { key: `train:${s.turnNo}:${i}:${s.level[i]}`, kind: 'train', i };
+  return null;
+}
+
+// hlasy k aktuálnímu tématu: { up: [uid], down: [uid] }
+export function voteTally(s, tid) {
+  const topic = voteTopic(s, tid);
+  const v = topic && s.votes && s.votes[tid] && s.votes[tid].key === topic.key ? s.votes[tid].v : {};
+  const ids = Object.keys(v).filter((id) => !isBanned(s, id));
+  return { up: ids.filter((id) => v[id] > 0), down: ids.filter((id) => v[id] < 0) };
+}
+
+// musí nákup schválit pokladník? (jen když je dražší než limit a nějaký jiný pokladník je online)
+export function needsApproval(s, uid, price, online) {
+  const limit = s.settings.approval || 0;
+  if (!teamPlay(s) || !limit || price <= limit) return false;
+  const m = memberOf(s, uid);
+  if (!m || m.role === 'cash') return false;
+  return teamMembers(s, m.team).some((x) => x.role === 'cash' && x.id !== uid && isOn(online, x.id));
+}
+
+function newTeam(t) {
+  return { ...newPlayer(t.id, t.name, t.color), isTeam: true, lastRoller: null };
+}
+
+// tým s menším počtem lidí (při shodě první)
+function smallerTeam(s, list) {
+  const n = (id) => list.filter((p) => p.team === id).length;
+  return s.teams.reduce((a, t) => (n(t.id) < n(a.id) ? t : a), s.teams[0]).id;
+}
 
 export function netWorth(s, pid) {
   const p = getP(s, pid);
@@ -105,8 +227,18 @@ export function newRoom(hostId, hostName, color) {
     v: 1,
     phase: 'lobby', // lobby | playing | over
     hostId,
-    settings: { startMoney: RULES.startMoney, startBonus: RULES.startBonus, limitType: 'none', limitValue: 0, turnTime: 0, goal: 0 },
+    settings: { startMoney: RULES.startMoney, startBonus: RULES.startBonus, limitType: 'none', limitValue: 0, turnTime: 0, goal: 0, approval: 4000 },
+    mode: 'solo', // solo (každý sám) | teams (dva týmy)
+    teams: TEAMS.map((t) => ({ ...t })),
     players: [],
+    // jen týmová hra:
+    roller: null, // kdo z týmu na tahu je u kostky
+    turnNo: 0, // pořadové číslo tahu (pro hlasování)
+    votes: {}, // {idTýmu: {key, v: {uid: 1 | -1}}}
+    chat: [], // [{n, at, u: uid, ch: 'all' | idTýmu, x: text}] – posledních CHAT_KEEP zpráv
+    chatSeq: 0,
+    approval: null, // nákup čekající na pokladníka {i, price, by, team, at}
+    denied: null, // pole, jehož nákup pokladník v tomto tahu zamítl
     turn: 0,
     round: 1,
     stage: 'roll', // roll | buy | done
@@ -155,9 +287,12 @@ function log(s, m) {
 function removePlayer(s, id) {
   const p = getP(s, id);
   if (!p) return;
-  const tag = pn(id);
-  for (const e of s.log) if (e.m.includes(tag)) e.m = e.m.split(tag).join(p.name);
+  nameInLog(s, id, p.name);
   s.players = s.players.filter((q) => q.id !== id);
+}
+
+function nameInLog(s, id, name) {
+  for (const t of [tag(id), `{u:${id}}`]) for (const e of s.log) if (e.m.includes(t)) e.m = e.m.split(t).join(name);
 }
 
 // události pro animaci (kostky, pohyb, karta) – každá akce má vlastní sadu
@@ -427,7 +562,14 @@ function nextTurn(s, ctx) {
   s.turnAt = ctx.now;
   s.pauseAt = null;
   s.tradeLast = null;
-  log(s, `Na tahu je ${pn(s.players[i].id)}.`);
+  s.turnNo = (s.turnNo || 0) + 1;
+  s.approval = null;
+  s.denied = null;
+  s.votes = {};
+  if (teamPlay(s)) {
+    pickRoller(s, s.players[i], ctx.online);
+    log(s, `Na tahu je ${tag(s.players[i].id)}${s.roller ? `, u kostky ${tag(s.roller)}` : ''}.`);
+  } else log(s, `Na tahu je ${tag(s.players[i].id)}.`);
 }
 
 function endGame(s, why) {
@@ -437,14 +579,15 @@ function endGame(s, why) {
   s.pauseAt = null;
   s.trade = null;
   s.debts = [];
+  s.approval = null;
   const alive = activeP(s)
     .map((p) => ({ id: p.id, worth: netWorth(s, p.id) }))
     .sort((a, b) => b.worth - a.worth);
   const dead = [...s.out].reverse().map((id) => ({ id, worth: 0 }));
   s.ranking = [...alive, ...dead];
   if (!alive.length) return;
-  if (why !== 'last') log(s, `Konec hry! Vítězí ${pn(alive[0].id)} s jměním ${fmt(alive[0].worth)}.`);
-  else log(s, `Vítězem je ${pn(alive[0].id)}!`);
+  if (why !== 'last') log(s, `Konec hry! Vítězí ${tag(alive[0].id)} s jměním ${fmt(alive[0].worth)}.`);
+  else log(s, `Vítězem je ${tag(alive[0].id)}!`);
 }
 
 function goBankrupt(s, pid, creditor, ctx) {
@@ -475,7 +618,8 @@ function goBankrupt(s, pid, creditor, ctx) {
   s.debts = s.debts.filter((d) => d.d !== pid);
   for (const d of s.debts) if (d.c === pid) d.c = null;
   if (s.trade && (s.trade.from === pid || s.trade.to === pid)) s.trade = null;
-  log(s, c ? `Bankrot: ${pn(pid)} končí, majetek přebírá ${pn(c.id)}.` : `Bankrot: ${pn(pid)} končí, majetek se vrací bance.`);
+  if (s.approval && s.approval.team === pid) s.approval = null;
+  log(s, c ? `Bankrot: ${tag(pid)} končí, majetek přebírá ${tag(c.id)}.` : `Bankrot: ${tag(pid)} končí, majetek se vrací bance.`);
   if (activeP(s).length <= 1) return endGame(s, 'last');
   if (curP(s).id === pid) nextTurn(s, ctx);
 }
@@ -488,6 +632,7 @@ function turnErr(s, id) {
   if (curP(s).id !== id) return 'Nejsi na tahu.';
   if (s.debts.length) return 'Nejdřív se musí splatit dluhy.';
   if (s.trade) return 'Nejdřív vyřeš rozjednaný obchod.';
+  if (s.approval) return 'Čeká se, až pokladník schválí nákup.';
   return null;
 }
 
@@ -500,8 +645,9 @@ export function manageError(s, pid, kind) {
     if (!s.debts.some((d) => d.d === pid)) return 'Čeká se na splacení dluhu.';
     return kind === 'spend' ? 'Nejdřív splať dluh.' : null;
   }
-  if (curP(s).id !== pid) return 'Majetek můžeš spravovat jen na svém tahu.';
+  if (curP(s).id !== pid) return teamPlay(s) ? 'Majetek tým spravuje jen na svém tahu.' : 'Majetek můžeš spravovat jen na svém tahu.';
   if (s.trade) return 'Probíhá obchod.';
+  if (s.approval) return 'Čeká se, až pokladník schválí nákup.';
   return null;
 }
 
@@ -561,7 +707,7 @@ function cleanItems(x) {
 }
 
 // čas na tah stojí, dokud se čeká na obchod nebo na splacení dluhu
-export const isPaused = (s) => !!s.trade || s.debts.length > 0;
+export const isPaused = (s) => !!s.trade || s.debts.length > 0 || !!s.approval;
 
 // kolik ms zbývá na tah (null = bez limitu)
 export function turnLeft(s, now) {
@@ -578,7 +724,8 @@ export function tradeError(s, id) {
   if (!p || p.bankrupt) return 'Nejsi ve hře.';
   if (s.trade) return s.trade.from === id ? 'Už čekáš na odpověď na jinou nabídku.' : 'Právě probíhá jiný obchod.';
   if (s.debts.length) return s.debts.some((d) => d.d === id) ? null : 'Čeká se na splacení dluhu.';
-  if (curP(s).id !== id) return 'Obchod můžeš nabídnout na svém tahu (nebo když dlužíš).';
+  if (curP(s).id !== id) return teamPlay(s) ? 'Obchod tým nabízí na svém tahu (nebo když dluží).' : 'Obchod můžeš nabídnout na svém tahu (nebo když dlužíš).';
+  if (s.approval) return 'Čeká se, až pokladník schválí nákup.';
   return null;
 }
 
@@ -592,6 +739,97 @@ function itemsText(it) {
 
 const sqIndex = (a) => (Number.isInteger(a.i) && a.i >= 0 && a.i < 40 ? a.i : -1);
 
+// uid = kdo o nákup žádal (v týmové hře, kvůli zápisu do průběhu hry)
+function finishBuy(s, id, i, uid) {
+  const prev = BY;
+  if (uid) BY = { team: id, uid };
+  try {
+    buyNow(s, id, i);
+  } finally {
+    BY = prev;
+  }
+}
+
+function buyNow(s, id, i) {
+  const p = getP(s, id);
+  const price = BOARD[i].price;
+  if (s.buySq !== i || s.stage !== 'buy' || s.owner[i] || p.money < price) {
+    log(s, `${pn(id)} nakonec ${BOARD[i].name} nekupuje.`);
+    return;
+  }
+  p.money -= price;
+  s.owner[i] = id;
+  s.buySq = null;
+  s.stage = 'done';
+  log(s, `${pn(id)} kupuje ${BOARD[i].name} za ${fmt(price)}.`);
+}
+
+// spuštění týmové hry: z hráčů lobby se stanou členové týmů s rolemi, v s.players budou týmy
+function startTeams(s, ctx) {
+  if (!s.teams) s.teams = TEAMS.map((t) => ({ ...t }));
+  const ppl = s.players.filter((p) => !isBanned(s, p.id));
+  const placed = [];
+  for (const p of ppl) {
+    if (!s.teams.some((t) => t.id === p.team)) p.team = smallerTeam(s, placed);
+    placed.push(p);
+  }
+  const empty = s.teams.find((t) => !ppl.some((p) => p.team === t.id));
+  if (empty) return `${empty.name} nemá žádného hráče.`;
+  if (ppl.length > RULES.maxTeamPlayers) return `V týmech může hrát nejvýš ${RULES.maxTeamPlayers} hráčů.`;
+  shuffle(ppl, ctx.rng); // náhodné pořadí u kostky i rozdělení rolí
+  const members = [];
+  for (const t of s.teams) {
+    ppl
+      .filter((p) => p.team === t.id)
+      .forEach((p, k) => members.push({ id: p.id, name: p.name, team: t.id, color: t.color, pc: p.color, role: ROLE_ORDER[k % ROLE_ORDER.length] }));
+  }
+  s.members = shuffle(members, ctx.rng); // pořadí u kostky nezávislé na rolích
+  s.players = s.teams.map(newTeam);
+  return null;
+}
+
+// do rozehrané týmové hry se dá přidat – nový člověk jde do menšího týmu (nebo do zvoleného)
+function lateJoin(s, id, a) {
+  if (s.phase !== 'playing') return 'Hra už skončila.';
+  if (memberOf(s, id)) return null;
+  const all = s.members.filter((m) => !isBanned(s, m.id));
+  if (all.length >= RULES.maxTeamPlayers) return `Hra je plná (max. ${RULES.maxTeamPlayers} hráčů).`;
+  const name = cleanName(a.name);
+  if (!name) return 'Zadej jméno.';
+  if (s.members.some((m) => m.name.toLowerCase() === name.toLowerCase())) return 'Toto jméno už někdo má.';
+  const alive = s.players.filter((t) => !t.bankrupt);
+  if (!alive.length) return 'Hra už skončila.';
+  const n = (tid) => all.filter((m) => m.team === tid).length;
+  const t = alive.find((x) => x.id === a.team) || alive.reduce((x, y) => (n(y.id) < n(x.id) ? y : x));
+  const count = (r) => all.filter((m) => m.team === t.id && m.role === r).length;
+  const role = ROLE_ORDER.reduce((x, y) => (count(y) < count(x) ? y : x));
+  s.members.push({ id, name, team: t.id, color: t.color, pc: t.color, role });
+  log(s, `${tag(id)} se přidává do týmu ${tag(t.id)} (${ROLES[role].name.toLowerCase()}).`);
+  return null;
+}
+
+// týmová hra: vyhodit člena může jen hostitel; tým bez lidí prohrává
+function kickMember(s, id, a, ctx) {
+  if (id !== s.hostId) return 'Hráče může vyhodit jen hostitel.';
+  const t = memberOf(s, a.target);
+  if (!t) return 'Hráč už není ve hře.';
+  if (a.target === id) return 'Sám sebe vyhodit nemůžeš – stačí odejít, hra tě při střídání přeskočí.';
+  if (isBanned(s, t.id)) return null;
+  ban(s, t.id);
+  log(s, `Hostitel vyhodil ze hry: ${tag(t.id)}.`);
+  if (s.phase !== 'playing') return null;
+  if (s.approval && s.approval.by === t.id) s.approval = null;
+  const team = getP(s, t.team);
+  if (!team.bankrupt && !teamMembers(s, team.id).length) {
+    log(s, `${tag(team.id)} už nemá žádného hráče.`);
+    goBankrupt(s, team.id, null, ctx);
+  } else if (s.roller === t.id) {
+    pickRoller(s, team, ctx.online);
+    log(s, `U kostky je teď ${tag(s.roller)}.`);
+  }
+  return null;
+}
+
 // ---------- akce ----------
 const ACTIONS = {
   // prázdná akce – nový hostitel ji pošle po převzetí, aby se zapsal do stavu
@@ -602,17 +840,26 @@ const ACTIONS = {
   // hlídání času – posílá ho hostitel, když vyprší čas na tah nebo hostitelem určený konec hry
   tick(s, id, a, ctx) {
     if (s.phase !== 'playing') return 'Hra neběží.';
-    if (!getP(s, id)) return 'Nejsi ve hře.';
+    if (!inGame(s, id)) return 'Nejsi ve hře.';
     if (s.endAt && ctx.now >= s.endAt) {
       log(s, 'Vypršel čas, který hostitel určil do konce hry.');
       endGame(s, 'host');
       return null;
     }
+    // pokladník nereagoval → nákup se schválí sám
+    if (s.approval && ctx.now - s.approval.at >= RULES.approveMs) {
+      const ap = s.approval;
+      s.approval = null;
+      log(s, `Pokladník neodpověděl – nákup ${BOARD[ap.i].name} se schvaluje automaticky.`);
+      finishBuy(s, ap.team, ap.i, ap.by);
+      return null;
+    }
     const left = turnLeft(s, ctx.now);
     if (left !== null && left <= 0 && !isPaused(s)) {
       const p = curP(s);
-      log(s, `${pn(p.id)} nestihl(a) tah – čas vypršel.`);
-      if (s.stage === 'buy') log(s, `${pn(p.id)} nekupuje ${BOARD[s.buySq].name}.`);
+      const who = teamPlay(s) && s.roller ? `${tag(p.id)} ({u:${s.roller}})` : tag(p.id);
+      log(s, `${who} nestihl(a) tah – čas vypršel.`);
+      if (s.stage === 'buy') log(s, `${tag(p.id)} nekupuje ${BOARD[s.buySq].name}.`);
       nextTurn(s, ctx);
       return null;
     }
@@ -643,14 +890,18 @@ const ACTIONS = {
   // --- lobby ---
   join(s, id, a) {
     if (isBanned(s, id)) return 'Hostitel tě z této hry vyhodil.';
+    if (teamPlay(s)) return lateJoin(s, id, a);
     if (s.phase !== 'lobby') return 'Hra už začala.';
     if (getP(s, id)) return null;
-    if (s.players.length >= RULES.maxPlayers) return `Hra je plná (max. ${RULES.maxPlayers} hráčů).`;
+    const max = isTeams(s) ? RULES.maxTeamPlayers : RULES.maxPlayers;
+    if (s.players.length >= max) return `Hra je plná (max. ${max} hráčů).`;
     const name = cleanName(a.name);
     if (!name) return 'Zadej jméno.';
     if (s.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) return 'Toto jméno už někdo má.';
-    s.players.push(newPlayer(id, name, pickColor(s, a.color)));
-    log(s, `${pn(id)} se připojuje ke hře.`);
+    const p = newPlayer(id, name, pickColor(s, a.color));
+    if (isTeams(s)) p.team = s.teams.some((t) => t.id === a.team) ? a.team : smallerTeam(s, s.players);
+    s.players.push(p);
+    log(s, `${tag(id)} se připojuje ke hře.`);
   },
 
   update(s, id, a) {
@@ -668,6 +919,42 @@ const ACTIONS = {
       if (s.players.some((q) => q !== p && q.color === a.color)) return 'Tuto barvu už má někdo jiný.';
       p.color = a.color;
     }
+    if (a.team !== undefined) {
+      if (!isTeams(s)) return 'Hraje se bez týmů.';
+      if (!s.teams.some((t) => t.id === a.team)) return 'Neplatný tým.';
+      p.team = a.team;
+    }
+  },
+
+  // hostitel v lobby: rozlosovat týmy, přesunout hráče do jiného týmu, přejmenovat tým
+  teams(s, id, a, ctx) {
+    if (s.phase !== 'lobby') return 'Hra už běží.';
+    if (id !== s.hostId) return 'Týmy upravuje hostitel.';
+    if (!isTeams(s)) return 'Hraje se bez týmů.';
+    if (a.shuffle) {
+      const list = shuffle([...s.players], ctx.rng);
+      const first = ctx.rng() < 0.5 ? 0 : 1;
+      list.forEach((p, k) => (p.team = s.teams[(k + first) % 2].id));
+      log(s, 'Hostitel rozlosoval týmy.');
+      return null;
+    }
+    if (a.target !== undefined) {
+      const p = getP(s, a.target);
+      if (!p) return 'Hráč už v lobby není.';
+      if (!s.teams.some((t) => t.id === a.team)) return 'Neplatný tým.';
+      p.team = a.team;
+      return null;
+    }
+    if (a.name !== undefined) {
+      const t = s.teams.find((x) => x.id === a.team);
+      if (!t) return 'Neplatný tým.';
+      const name = cleanName(a.name);
+      if (!name) return 'Zadej název týmu.';
+      if (s.teams.some((x) => x !== t && x.name.toLowerCase() === name.toLowerCase())) return 'Takový název už má druhý tým.';
+      t.name = name;
+      return null;
+    }
+    return 'Neznámá úprava týmů.';
   },
 
   leave(s, id) {
@@ -691,12 +978,38 @@ const ACTIONS = {
     }
     if (SETTINGS_OPTIONS.turnTime.includes(a.turnTime)) st.turnTime = a.turnTime;
     if (SETTINGS_OPTIONS.goal.includes(a.goal)) st.goal = a.goal;
+    if (SETTINGS_OPTIONS.approval.includes(a.approval)) st.approval = a.approval;
+    if (a.mode === 'teams' && !isTeams(s)) {
+      if (!s.teams) s.teams = TEAMS.map((t) => ({ ...t }));
+      s.mode = 'teams';
+      const placed = [];
+      for (const p of s.players) {
+        if (!s.teams.some((t) => t.id === p.team)) p.team = smallerTeam(s, placed);
+        placed.push(p);
+      }
+      log(s, 'Hostitel přepnul hru na dva týmy.');
+    } else if (a.mode === 'solo' && isTeams(s)) {
+      if (s.players.length > RULES.maxPlayers) return `Každý sám může hrát nejvýš ${RULES.maxPlayers} hráčů.`;
+      s.mode = 'solo';
+      // v týmech mohli mít lidé stejnou barvu – každý sám ji musí mít jinou
+      const used = new Set();
+      for (const p of s.players) {
+        if (used.has(p.color)) p.color = (PLAYER_COLORS.find((c) => !used.has(c.hex)) || PLAYER_COLORS[0]).hex;
+        used.add(p.color);
+      }
+      log(s, 'Hostitel přepnul hru na každý sám za sebe.');
+    }
   },
 
   start(s, id, a, ctx) {
     if (s.phase !== 'lobby') return 'Hra už běží.';
     if (id !== s.hostId) return 'Hru spouští hostitel.';
     if (s.players.length < RULES.minPlayers) return `Jsou potřeba aspoň ${RULES.minPlayers} hráči.`;
+    if (isTeams(s)) {
+      const err = startTeams(s, ctx);
+      if (err) return err;
+    } else if (s.players.length > RULES.maxPlayers) return `Každý sám může hrát nejvýš ${RULES.maxPlayers} hráčů.`;
+    else delete s.members;
     shuffle(s.players, ctx.rng);
     for (const p of s.players) {
       Object.assign(p, { money: s.settings.startMoney, pos: 0, jail: false, skip: 0, bankrupt: false, passes: [] });
@@ -725,14 +1038,29 @@ const ACTIONS = {
       pauseAt: null,
       endAt: null,
       endWhy: null,
+      turnNo: 1,
+      votes: {},
+      approval: null,
+      denied: null,
+      roller: null,
     });
-    log(s, `Hra začíná! Pořadí: ${s.players.map((p) => pn(p.id)).join(', ')}.`);
-    log(s, `Na tahu je ${pn(s.players[0].id)}.`);
+    log(s, `Hra začíná! Pořadí: ${s.players.map((p) => tag(p.id)).join(', ')}.`);
+    if (teamPlay(s)) {
+      pickRoller(s, s.players[0], ctx.online);
+      log(s, `Na tahu je ${tag(s.players[0].id)}, u kostky ${tag(s.roller)}.`);
+    } else log(s, `Na tahu je ${tag(s.players[0].id)}.`);
   },
 
   rematch(s, id) {
     if (s.phase !== 'over') return 'Hra ještě neskončila.';
-    if (!getP(s, id)) return 'Nejsi ve hře.';
+    if (!person(s, id)) return 'Nejsi ve hře.';
+    if (teamPlay(s)) {
+      // z členů týmů jsou zase hráči v lobby; týmy i barvy jim zůstanou
+      for (const m of s.members) if (isBanned(s, m.id)) nameInLog(s, m.id, m.name);
+      s.players = s.members.filter((m) => !isBanned(s, m.id)).map((m) => ({ ...newPlayer(m.id, m.name, m.pc || m.color), team: m.team }));
+      delete s.members;
+      Object.assign(s, { roller: null, votes: {}, approval: null, denied: null });
+    }
     if (!getP(s, s.hostId)) s.hostId = id;
     for (const id of s.banned || []) removePlayer(s, id);
     for (const p of s.players) Object.assign(p, { money: 0, pos: 0, jail: false, skip: 0, bankrupt: false, passes: [] });
@@ -761,19 +1089,80 @@ const ACTIONS = {
     log(s, `${pn(id)} ruší distanc propustkou.`);
   },
 
-  buy(s, id) {
+  buy(s, id, a, ctx, uid) {
     const e = turnErr(s, id);
     if (e) return e;
     if (s.stage !== 'buy') return 'Není co kupovat.';
     const i = s.buySq;
     const p = getP(s, id);
     const price = BOARD[i].price;
-    if (p.money < price) return 'Nemáš dost peněz. Můžeš něco zastavit.';
-    p.money -= price;
-    s.owner[i] = id;
-    s.buySq = null;
-    s.stage = 'done';
-    log(s, `${pn(id)} kupuje ${BOARD[i].name} za ${fmt(price)}.`);
+    if (p.money < price) return teamPlay(s) ? 'Tým nemá dost peněz.' : 'Nemáš dost peněz. Můžeš něco zastavit.';
+    if (s.denied === i) return 'Pokladník tento nákup zamítl.';
+    if (needsApproval(s, uid, price, ctx.online)) {
+      s.approval = { i, price, by: uid, team: id, at: ctx.now };
+      log(s, `${pn(id)} chce koupit ${BOARD[i].name} za ${fmt(price)} – čeká se na pokladníka.`);
+      return null;
+    }
+    finishBuy(s, id, i);
+  },
+
+  // pokladník schválí (ok) nebo zamítne nákup; kdo o nákup žádal, může žádost stáhnout
+  approve(s, uid, a, ctx) {
+    const ap = s.approval;
+    if (!ap || s.phase !== 'playing') return 'Není co schvalovat.';
+    const m = memberOf(s, uid);
+    if (!m || isBanned(s, uid) || m.team !== ap.team) return 'Nákup schvaluje pokladník týmu.';
+    if (uid === ap.by) {
+      if (a.ok) return 'Vlastní nákup si schválit nemůžeš.';
+      s.approval = null;
+      log(s, `${pn(ap.team)} stahuje žádost o nákup ${BOARD[ap.i].name}.`);
+      return null;
+    }
+    const e = roleError(s, uid, 'cash', ctx.online);
+    if (e) return e;
+    s.approval = null;
+    if (a.ok) {
+      log(s, `${pn(ap.team)} schvaluje nákup ${BOARD[ap.i].name}.`);
+      finishBuy(s, ap.team, ap.i, ap.by);
+    } else {
+      s.denied = ap.i;
+      log(s, `${pn(ap.team)} zamítá nákup ${BOARD[ap.i].name}.`);
+    }
+  },
+
+  // palec nahoru / dolů k aktuálnímu rozhodnutí týmu (jen rada, nic neblokuje); v: 1 | -1 | 0
+  vote(s, uid, a) {
+    if (!teamPlay(s) || s.phase !== 'playing') return 'Teď se nehlasuje.';
+    const m = memberOf(s, uid);
+    if (!m || isBanned(s, uid)) return 'Nejsi ve hře.';
+    const topic = voteTopic(s, m.team);
+    if (!topic) return 'Teď není o čem hlasovat.';
+    if (!s.votes) s.votes = {};
+    let cur = s.votes[m.team];
+    if (!cur || cur.key !== topic.key) cur = s.votes[m.team] = { key: topic.key, v: {} };
+    if (a.v === 1 || a.v === -1) cur.v[uid] = a.v;
+    else delete cur.v[uid];
+  },
+
+  // chat: zprávu zapíše hostitel do stavu; týmové zprávy (ch = id týmu) ukazuje aplikace jen danému týmu
+  chat(s, uid, a, ctx) {
+    const who = person(s, uid);
+    if (!who || isBanned(s, uid)) return 'Nejsi ve hře.';
+    const x = typeof a.x === 'string' ? a.x.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX) : '';
+    if (!x) return 'Prázdná zpráva.';
+    let ch = 'all';
+    if (a.ch === 'team') {
+      const m = teamPlay(s) && memberOf(s, uid);
+      if (!m) return 'Týmový chat je jen v týmové hře.';
+      ch = m.team;
+    }
+    if (!s.chat) s.chat = [];
+    const now = ctx.now || 0;
+    const mine = s.chat.filter((c) => c.u === uid && now - c.at < 10000);
+    if (mine.length >= 5) return 'Moc zpráv najednou – chvilku počkej.';
+    s.chatSeq = (s.chatSeq || 0) + 1;
+    s.chat.push({ n: s.chatSeq, at: now, u: uid, nm: who.name, ch, x });
+    if (s.chat.length > CHAT_KEEP) s.chat.splice(0, s.chat.length - CHAT_KEEP);
   },
 
   skip(s, id) {
@@ -833,6 +1222,7 @@ const ACTIONS = {
   // Koho vyhodí hostitel, ten se dostane na seznam s.banned a do hry se už nevrátí
   // (ani do odvety). ctx.online = Set online hráčů.
   kick(s, id, a, ctx) {
+    if (teamPlay(s)) return kickMember(s, id, a, ctx);
     const host = id === s.hostId;
     const t = getP(s, a.target);
     if (s.phase === 'lobby') {
@@ -936,11 +1326,49 @@ const ACTIONS = {
   },
 };
 
+// která role v týmové hře smí akci provést (roll = hráč u kostky); ostatní akce nejsou týmové
+const ROLE_OF = {
+  roll: 'roll',
+  jailPass: 'roll',
+  buy: 'roll',
+  skip: 'roll',
+  endTurn: 'roll',
+  build: 'train',
+  sell: 'cash',
+  sellProp: 'cash',
+  bankrupt: 'cash',
+  trade: 'trade',
+  counterTrade: 'trade',
+  cancelTrade: 'trade',
+  acceptTrade: 'trade',
+  rejectTrade: 'trade',
+};
+export const actionRole = (t) => ROLE_OF[t] || null;
+
 export function applyAction(s, actor, a, ctx) {
   const fn = a && ACTIONS[a.t];
   if (!fn) return 'Neznámá akce.';
+  // týmová hra: člověk jedná za svůj tým, pokud na to má roli
+  let who = actor;
+  let by = null;
+  if (teamPlay(s)) {
+    const role = ROLE_OF[a.t];
+    const m = memberOf(s, actor);
+    if (role) {
+      const e = roleError(s, actor, role, ctx.online);
+      if (e) return e;
+      who = m.team;
+    }
+    if (m && (role || a.t === 'approve')) by = { team: m.team, uid: actor };
+  }
   const pausedBefore = s.phase === 'playing' && isPaused(s);
-  const err = fn(s, actor, a, ctx);
+  let err;
+  BY = by;
+  try {
+    err = fn(s, who, a, ctx, actor);
+  } finally {
+    BY = null;
+  }
   if (err) return err;
   if (s.phase === 'playing') {
     settleDebts(s);

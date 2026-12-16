@@ -417,6 +417,12 @@ const SFX = {
   leave() {
     tone({ f: 900, f2: 380, d: 0.16, v: 0.09, wet: 0.15 });
   },
+
+  // nová zpráva v chatu – krátké „bublinkové“ ťuknutí
+  chat() {
+    tone({ f: 700, f2: 1050, d: 0.07, v: 0.07, wet: 0.12 });
+    tone({ t: 0.07, f: 1250, d: 0.08, v: 0.05, wet: 0.12 });
+  },
 };
 
 // ---------- vánoční varianty ----------

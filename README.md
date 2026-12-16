@@ -1,6 +1,6 @@
 # Dostihová stáj
 
-Online dostihová obchodní hra pro **2–6 hráčů**. Každý hraje na svém mobilu nebo počítači v prohlížeči.
+Online dostihová obchodní hra pro **2–6 hráčů**, nebo pro **dva týmy až po 16 lidech**. Každý hraje na svém mobilu nebo počítači v prohlížeči.
 Stránka běží na **GitHub Pages**, hráče propojuje **Firebase Realtime Database** (zdarma).
 
 ---
@@ -129,6 +129,26 @@ zapnout se dají znovu na záložce Actions.
 - Hra má **zvuky** (kostky, kopyta, peníze, karty, fanfáry). Vypínají se tlačítkem s reproduktorem nebo klávesou **M**.
 - Na počítači **mezerník** hodí kostkou nebo ukončí tah. Kostkou jde hodit i klepnutím na kostku uprostřed plánu.
 - Pravidla jsou kdykoli k dispozici pod tlačítkem s knížkou („Jak se hraje“).
+- Vedle průběhu hry je **chat**. V týmové hře má dva kanály: **🔒 tým** (druhý tým zprávy v aplikaci
+  nevidí) a **📣 všichni**. Nové zprávy ukáže počítadlo, a když chat není na obrazovce, i krátké upozornění.
+
+### Dva týmy
+
+Hostitel v lobby přepne **Způsob hry** z „Každý sám“ na „Dva týmy“ (až 16 lidí). Každý si vybere tým,
+hostitel může lidi přesouvat, týmy rozlosovat a přejmenovat.
+
+- **Tým = jedna stáj**: jedna figurka, jedna kasa, koně patří týmu. Všechna pravidla platí pro tým
+  stejně jako pro hráče.
+- **U kostky se členové střídají** (offline hráče hra přeskočí). Hází, kupuje a končí tah hráč u kostky.
+- Každý má jednu **roli**, kterou hra při startu rozdělí:
+  - **💰 Pokladník** schvaluje nákupy dražší než limit z lobby (0 / 2 000 / 4 000 / 6 000 Kč, výchozí 4 000)
+    a rozhoduje o prodeji při dluhu. Když do 20 s nikdo neodpoví, nákup se schválí sám.
+  - **🏇 Trenér** kupuje tréninky, když je tým na tahu.
+  - **🤝 Vyjednavač** jako jediný obchoduje s druhým týmem.
+  - Když z role nikdo není online, rozhoduje hráč u kostky.
+- Ostatní radí palcem **👍 / 👎**; je to jen rada, rozhoduje hráč u kostky.
+- Do rozehrané týmové hry se dá přidat i později – hra novému hráči přidělí roli.
+- Hru končí bankrot týmu; při časovém nebo kolovém limitu vyhrává tým s vyšším jměním.
 
 ### Pravidla
 
