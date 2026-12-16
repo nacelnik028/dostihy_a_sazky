@@ -290,6 +290,14 @@ function enterRoom(code) {
   app.innerHTML = screen(`<div class="loader">${emblem('spin')}<p>Připojuji se ke hře…</p></div>`);
   A.unwatch = A.backend.watchRoom(code, {
     onState: (s) => {
+      // stav zapisuje hostitel; podezřelý (upravený) stav se nevykreslí
+      if (s && !E.validState(s)) {
+        console.warn('Neplatný stav hry – ignoruji ho.');
+        if (!A.badState) toast('Hostitel poslal poškozený stav hry – čekám na opravený.', 'err');
+        A.badState = true;
+        return;
+      }
+      A.badState = false;
       A.raw = s;
       if (A.alive) onState(s);
     },
@@ -316,6 +324,7 @@ function enterRoom(code) {
 function leaveRoom() {
   if (A.unwatch) A.unwatch();
   if (A.hostOff) A.hostOff();
+  watchTeamChat(null);
   Object.assign(A, { unwatch: null, hostOff: null, queue: [], room: null, s: null, prev: null, meta: undefined, active: undefined, alive: false, raw: null });
   closeModal();
 }
@@ -370,6 +379,7 @@ async function onState(s) {
     return showHome('', 'Hostitel tě z této hry vyhodil.');
   }
   A.s = s;
+  watchTeamChat(chatTeam(s));
   if (A.seq === null) {
     A.seq = s.evSeq;
     syncDisp();
@@ -436,7 +446,14 @@ async function drainQueue() {
         if ((s.acts || []).includes(job.id)) return DUP;
         if (!a || typeof a !== 'object' || typeof a.t !== 'string') return 'Neplatná akce.';
         if (s.hostId !== A.me && E.person(s, A.me)) s.hostId = A.me;
-        const err = E.applyAction(s, job.uid, a, { rng: rand, now: nowMs(), online });
+        // výjimka v enginu nesmí zablokovat frontu – akce by zůstala viset a padala pořád znovu
+        let err;
+        try {
+          err = E.applyAction(s, job.uid, a, { rng: rand, now: nowMs(), online });
+        } catch (e) {
+          console.error(e);
+          return 'Akci se nepodařilo provést.';
+        }
         if (err) return err;
         s.acts = [...(s.acts || []).slice(-30), job.id];
         return null;
@@ -1859,7 +1876,32 @@ function chatChannel(s) {
   if (!team) return 'all';
   return A.chatCh === 'all' ? 'all' : 'team';
 }
-const chatIn = (c, ch, team) => (ch === 'team' ? c.ch === team : c.ch === 'all');
+
+// Týmové zprávy nejsou ve stavu hry (ten čte i druhý tým), chodí zvlášť z rooms/KÓD/tchat/ID_TÝMU.
+// A.tchat = { team, list, loaded, off }
+A.tchat = { team: null, list: [], loaded: false, off: null };
+function watchTeamChat(team) {
+  const t = A.tchat;
+  if (t.team === team && (t.off || !team)) return;
+  if (t.off) t.off();
+  A.tchat = { team, list: [], loaded: false, off: null };
+  if (!team || !A.room || !A.backend || !A.backend.watchTeamChat) return;
+  const box = A.tchat;
+  box.off = A.backend.watchTeamChat(A.room, team, (msgs) => {
+    if (A.tchat !== box) return;
+    box.list = msgs.filter((m) => m && typeof m.x === 'string' && Number.isFinite(m.n)).sort((a, b) => a.n - b.n);
+    // co přišlo při prvním načtení, není nové (bez zvuku a bez počítadla nepřečtených)
+    if (!box.loaded && A.chatRead && A.chatRead.room === A.room) A.chatRead.team = A.chatRead.toastTeam = chatMax(box.list);
+    box.loaded = true;
+    if (A.screen === 'game' && A.s && !A.anim) drawChat();
+  });
+}
+
+const chatMax = (list) => list.reduce((x, m) => Math.max(x, m.n || 0), 0);
+function chatList(s, ch, team) {
+  if (ch !== 'team') return (s.chat || []).filter((c) => c.ch === 'all');
+  return team && A.tchat.team === team ? A.tchat.list : [];
+}
 
 function chatTime(at) {
   if (!at) return '';
@@ -1878,17 +1920,18 @@ function drawChat() {
   const s = A.s;
   const box = $('#chat');
   if (!s || !box) return;
-  const list = s.chat || [];
   const team = chatTeam(s);
   const ch = chatChannel(s);
-  if (!A.chatRead || A.chatRead.room !== A.room) {
-    // při načtení nebo změně hry nepočítat staré zprávy jako nepřečtené
-    A.chatRead = { room: A.room, team: s.chatSeq || 0, all: s.chatSeq || 0, toast: s.chatSeq || 0 };
+  const lists = { all: chatList(s, 'all', team), team: chatList(s, 'team', team) };
+  if (!A.chatRead || A.chatRead.room !== A.room || A.chatRead.teamId !== team) {
+    // při načtení nebo změně hry (či týmu) nepočítat staré zprávy jako nepřečtené
+    const t = chatMax(lists.team);
+    A.chatRead = { room: A.room, teamId: team, all: chatMax(lists.all), team: t, toastAll: chatMax(lists.all), toastTeam: t };
   }
   const panel = $('#chatp');
   const seen = panel && onScreen(panel);
-  if (seen) A.chatRead[ch] = s.chatSeq || 0;
-  const unread = (c) => list.filter((m) => chatIn(m, c, team) && m.n > A.chatRead[c] && m.u !== A.me).length;
+  if (seen) A.chatRead[ch] = Math.max(A.chatRead[ch], chatMax(lists[ch]));
+  const unread = (c) => lists[c].filter((m) => m.n > A.chatRead[c] && m.u !== A.me).length;
 
   // přepínač Tým / Všichni (jen v týmové hře)
   const tabs = $('#chat-tabs');
@@ -1905,7 +1948,7 @@ function drawChat() {
     : '';
   if (tabs.innerHTML !== tabsHtml) tabs.innerHTML = tabsHtml;
 
-  const shown = list.filter((m) => chatIn(m, ch, team));
+  const shown = lists[ch];
   const canWrite = E.inGame(s, A.me);
   const html = shown.length
     ? shown.map((c) => chatMsgHtml(s, c)).join('')
@@ -1926,8 +1969,9 @@ function drawChat() {
   }
 
   // nové zprávy od ostatních: když chat není vidět, upozornit
-  const fresh = list.filter((m) => m.n > A.chatRead.toast && m.u !== A.me && (m.ch === 'all' || m.ch === team));
-  A.chatRead.toast = s.chatSeq || 0;
+  const fresh = [...lists.all.filter((m) => m.n > A.chatRead.toastAll), ...lists.team.filter((m) => m.n > A.chatRead.toastTeam)].filter((m) => m.u !== A.me);
+  A.chatRead.toastAll = Math.max(A.chatRead.toastAll, chatMax(lists.all));
+  A.chatRead.toastTeam = Math.max(A.chatRead.toastTeam, chatMax(lists.team));
   if (fresh.length) {
     sfx('chat');
     if (!seen) {

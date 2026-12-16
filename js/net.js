@@ -29,11 +29,20 @@ export function lastActivity(meta, active) {
 
 // Seznam členů místnosti pro pravidla databáze (jen členové smí převzít roli hostitele).
 // Vyhození hráči v něm nejsou, i když ve stavu hry zůstávají jako vyřazení.
-// V týmové hře jsou lidé v s.members (v s.players jsou týmy).
+// V týmové hře jsou lidé v s.members (v s.players jsou týmy) a místo true mají id týmu –
+// podle něj pravidla pouští ke čtení týmového chatu (rooms/KÓD/tchat/ID_TÝMU) jen členy týmu.
 function membersOf(s) {
   const banned = new Set(s.banned || []);
-  const people = Array.isArray(s.members) && s.phase !== 'lobby' ? s.members : s.players;
-  return Object.fromEntries(people.filter((p) => !banned.has(p.id)).map((p) => [p.id, true]));
+  const team = Array.isArray(s.members) && s.phase !== 'lobby';
+  const people = team ? s.members : s.players;
+  return Object.fromEntries(people.filter((p) => !banned.has(p.id)).map((p) => [p.id, team ? p.team : true]));
+}
+
+// Zápisy mimo stav hry, které engine připravil v s._write (týmový chat). Do stavu nepatří.
+function takeWrites(s) {
+  const w = s && s._write;
+  if (s) delete s._write;
+  return w && typeof w === 'object' ? w : null;
 }
 
 export async function makeBackend({ local, config }) {
@@ -177,19 +186,22 @@ async function firebaseBackend(config) {
     async hostProcess(code, id, actor, fn) {
       let err = null;
       let newState = null;
+      let writes = null;
       await runTransaction(
         R(code, 'state'),
         (cur) => {
           err = null;
           newState = null;
+          writes = null;
           if (cur === null) return null; // cache ještě není načtená – server transakci zopakuje
           const s = JSON.parse(cur.s);
           const res = fn(s);
           if (res === DUP) return;
           if (res) {
-            err = res;
+            err = String(res);
             return;
           }
+          writes = takeWrites(s);
           newState = s;
           return { s: JSON.stringify(s), v: (cur.v || 0) + 1 };
         },
@@ -200,9 +212,43 @@ async function firebaseBackend(config) {
         [`replies/${actor}`]: { id, err: err || null, t: Date.now() },
       };
       if (newState) upd.members = membersOf(newState);
+      // týmový chat zvlášť: bez nahraných pravidel s uzlem "tchat" by jinak neprošel ani tah
+      if (writes) await update(R(code), writes).catch((e) => console.warn('tchat', e));
       await update(R(code), upd);
-      // čas poslední akce; zvlášť, aby tah nerozbila ještě nenahraná pravidla bez uzlu "active"
-      set(R(code, 'active'), serverTimestamp()).catch(() => {});
+      // čas poslední akce (jen po provedené akci, cizí neplatné žádosti hru naživu neudrží);
+      // zvlášť, aby tah nerozbila ještě nenahraná pravidla bez uzlu "active"
+      if (newState) set(R(code, 'active'), serverTimestamp()).catch(() => {});
+    },
+
+    // Týmový chat: zprávy jen pro členy týmu (pravidla databáze ostatní nepustí).
+    // Seznam členů (members) hostitel zapisuje až po stavu hry, takže první čtení po spuštění
+    // hry nebo po přidání do týmu může pravidla ještě odmítnout – pak to zkusíme znovu.
+    watchTeamChat(code, team, cb) {
+      let off = null;
+      let timer = null;
+      let tries = 0;
+      let done = false;
+      const sub = () => {
+        off = onValue(
+          R(code, `tchat/${team}`),
+          (snap) => {
+            tries = 0;
+            cb(Object.values(snap.val() || {}));
+          },
+          (e) => {
+            off = null;
+            if (done) return;
+            if (++tries > 8) return console.warn('tchat', e);
+            timer = setTimeout(sub, Math.min(15000, 1000 * tries));
+          }
+        );
+      };
+      sub();
+      return () => {
+        done = true;
+        clearTimeout(timer);
+        if (off) off();
+      };
     },
 
     async claimHost(code, created) {
@@ -403,16 +449,41 @@ function localBackend() {
       if (cur) {
         const s = JSON.parse(cur.s);
         const res = fn(s);
-        if (res && res !== DUP) err = res;
+        if (res && res !== DUP) err = String(res);
         else if (!res) {
+          const writes = takeWrites(s);
           newState = s;
           wr(K(c, 'state'), { s: JSON.stringify(s), v: cur.v + 1 });
+          // napodobuje zápis do rooms/KÓD/tchat/...: jeden klíč na tým s objektem {n: zpráva}
+          for (const [path, val] of Object.entries(writes || {})) {
+            const [root, team, n] = path.split('/');
+            if (root !== 'tchat') continue;
+            if (!team) {
+              for (let k = localStorage.length - 1; k >= 0; k--) {
+                const key = localStorage.key(k);
+                if (key && key.startsWith(K(c, 'tchat:'))) wr(key, null);
+              }
+              continue;
+            }
+            const box = rd(K(c, 'tchat:' + team)) || {};
+            if (val === null) delete box[n];
+            else box[n] = val;
+            wr(K(c, 'tchat:' + team), box);
+          }
         }
       } else err = 'Hra neexistuje.';
       wr(K(c, 'act:' + id), null);
       if (newState) wr(K(c, 'members'), membersOf(newState));
       wr(K(c, 'rep:' + actor), { id, err, t: Date.now() });
-      if (cur) wr(K(c, 'active'), Date.now());
+      if (newState) wr(K(c, 'active'), Date.now());
+    },
+
+    watchTeamChat(c, team, cb) {
+      const key = K(c, 'tchat:' + team);
+      const emit = () => cb(Object.values(rd(key) || {}));
+      const off = on(key, emit);
+      setTimeout(emit);
+      return off;
     },
 
     // napodobuje pravidla databáze: převzít lze jen, když je hostitel offline a já jsem hráč

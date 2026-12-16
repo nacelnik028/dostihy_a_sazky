@@ -29,6 +29,12 @@
             ".validate": "newData.hasChildren(['uid', 'a', 't']) && newData.child('a').isString() && newData.child('a').val().length < 3000"
           }
         },
+        "tchat": {
+          ".write": "auth != null && auth.uid === root.child('rooms').child($room).child('meta/hostUid').val()",
+          "$team": {
+            ".read": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).val() === $team"
+          }
+        },
         "replies": {
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",
@@ -42,7 +48,7 @@
         ".read": "auth != null",
         ".write": "auth != null && !newData.exists() && (!root.child('rooms').child($room).child('meta').exists() || (root.child('rooms').child($room).child('active').isNumber() && root.child('rooms').child($room).child('active').val() < now - 86400000) || (!root.child('rooms').child($room).child('active').exists() && root.child('rooms').child($room).child('meta/created').val() < now - 86400000))",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('rooms').child($room).child('meta').exists())",
           ".validate": "newData.isBoolean()"
         }
       }

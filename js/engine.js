@@ -833,8 +833,9 @@ function kickMember(s, id, a, ctx) {
 // ---------- akce ----------
 const ACTIONS = {
   // prázdná akce – nový hostitel ji pošle po převzetí, aby se zapsal do stavu
-  ping() {
-    return null;
+  // (cizí člověk s kódem hry by jí jinak mohl hru donekonečna udržovat naživu)
+  ping(s, id) {
+    return person(s, id) ? null : 'Nejsi ve hře.';
   },
 
   // hlídání času – posílá ho hostitel, když vyprší čas na tah nebo hostitelem určený konec hry
@@ -1044,6 +1045,9 @@ const ACTIONS = {
       denied: null,
       roller: null,
     });
+    // týmový chat z minulé hry nový tým číst nemá (lidé mohli týmy vyměnit)
+    s.tchatSeq = {};
+    s._write = { tchat: null };
     log(s, `Hra začíná! Pořadí: ${s.players.map((p) => tag(p.id)).join(', ')}.`);
     if (teamPlay(s)) {
       pickRoller(s, s.players[0], ctx.online);
@@ -1144,7 +1148,9 @@ const ACTIONS = {
     else delete cur.v[uid];
   },
 
-  // chat: zprávu zapíše hostitel do stavu; týmové zprávy (ch = id týmu) ukazuje aplikace jen danému týmu
+  // chat: zprávy pro všechny zapíše hostitel do stavu hry. Týmové zprávy do stavu nesmí – ten
+  // si přečte kdokoli s kódem hry, i druhý tým. Jdou do s._write (hostitel je zapíše do
+  // rooms/KÓD/tchat/ID_TÝMU, kam pravidla databáze pustí jen členy týmu).
   chat(s, uid, a, ctx) {
     const who = person(s, uid);
     if (!who || isBanned(s, uid)) return 'Nejsi ve hře.';
@@ -1158,11 +1164,21 @@ const ACTIONS = {
     }
     if (!s.chat) s.chat = [];
     const now = ctx.now || 0;
-    const mine = s.chat.filter((c) => c.u === uid && now - c.at < 10000);
-    if (mine.length >= 5) return 'Moc zpráv najednou – chvilku počkej.';
-    s.chatSeq = (s.chatSeq || 0) + 1;
-    s.chat.push({ n: s.chatSeq, at: now, u: uid, nm: who.name, ch, x });
-    if (s.chat.length > CHAT_KEEP) s.chat.splice(0, s.chat.length - CHAT_KEEP);
+    // omezení rychlosti pro oba kanály (jen časy, bez textu)
+    s.chatRecent = (s.chatRecent || []).filter((c) => now - c.at < 10000);
+    if (s.chatRecent.filter((c) => c.u === uid).length >= 5) return 'Moc zpráv najednou – chvilku počkej.';
+    s.chatRecent.push({ u: uid, at: now });
+    if (ch === 'all') {
+      s.chatSeq = (s.chatSeq || 0) + 1;
+      s.chat.push({ n: s.chatSeq, at: now, u: uid, nm: who.name, ch, x });
+      if (s.chat.length > CHAT_KEEP) s.chat.splice(0, s.chat.length - CHAT_KEEP);
+      return null;
+    }
+    if (!isObj(s.tchatSeq)) s.tchatSeq = {};
+    const n = (s.tchatSeq[ch] || 0) + 1;
+    s.tchatSeq[ch] = n;
+    s._write = { [`tchat/${ch}/${n}`]: { n, at: now, u: uid, nm: who.name, ch, x } };
+    if (n > CHAT_KEEP) s._write[`tchat/${ch}/${n - CHAT_KEEP}`] = null;
   },
 
   skip(s, id) {
@@ -1326,6 +1342,84 @@ const ACTIONS = {
   },
 };
 
+// ---------- kontrola stavu ze serveru ----------
+// Stav hry zapisuje hostitel – a tím může být kdokoli, kdo hru založil nebo převzal. Upravený
+// stav by mohl ostatním podstrčit do stránky vlastní HTML/kód (čísla, barvy a id jdou do HTML
+// bez escapování), proto aplikace vykreslí jen stav, který projde touto kontrolou.
+const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const isId = (v) => typeof v === 'string' && ID_RE.test(v);
+const isStr = (v) => typeof v === 'string';
+const opt = (v, f) => v === null || v === undefined || f(v);
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const arrOf = (v, f) => Array.isArray(v) && v.every(f);
+const isCard = (deck, id) => own(CARDS, deck) && isInt(id, 0, CARDS[deck].length - 1);
+const isItems = (x) => isObj(x) && arrOf(x.sq, (i) => isInt(i, 0, 39)) && isNum(x.money) && isInt(x.passes, 0, 1000);
+const isDeal = (t) => isObj(t) && isId(t.from) && isId(t.to) && isItems(t.give) && isItems(t.want);
+const isEvent = (e) =>
+  isObj(e) &&
+  opt(e.pid, isId) &&
+  (e.k === 'dice'
+    ? arrOf(e.v, (d) => isInt(d, 1, 6))
+    : e.k === 'walk'
+    ? isInt(e.from, 0, 39) && isInt(e.steps, -40, 40)
+    : e.k === 'jump'
+    ? isInt(e.to, 0, 39)
+    : e.k === 'card'
+    ? isCard(e.deck, e.id)
+    : false);
+
+export function validState(s) {
+  try {
+    if (!isObj(s) || !['lobby', 'playing', 'over'].includes(s.phase)) return false;
+    const st = s.settings;
+    if (!isObj(st) || !isStr(st.limitType)) return false;
+    if (!['startMoney', 'startBonus', 'limitValue'].every((k) => isNum(st[k]))) return false;
+    if (!['turnTime', 'goal', 'approval'].every((k) => opt(st[k], isNum))) return false;
+    const player = (p) =>
+      isObj(p) &&
+      isId(p.id) &&
+      isStr(p.name) &&
+      HEX_RE.test(p.color) &&
+      isNum(p.money) &&
+      isInt(p.pos, 0, 39) &&
+      isNum(p.skip) &&
+      arrOf(p.passes, (x) => isObj(x) && isCard(x.deck, x.id)) &&
+      opt(p.team, isId) &&
+      opt(p.lastRoller, isId);
+    if (!arrOf(s.players, player)) return false;
+    if (s.phase !== 'lobby' && !s.players.length) return false;
+    if (!opt(s.members, (m) => arrOf(m, (x) => isObj(x) && isId(x.id) && isStr(x.name) && isId(x.team) && HEX_RE.test(x.color) && opt(x.pc, (c) => HEX_RE.test(c)) && own(ROLES, x.role))))
+      return false;
+    if (!opt(s.teams, (t) => arrOf(t, (x) => isObj(x) && isId(x.id) && isStr(x.name) && HEX_RE.test(x.color)))) return false;
+    if (!arrOf(s.owner, (o) => opt(o, isId)) || s.owner.length !== 40) return false;
+    if (!arrOf(s.level, (l) => isInt(l, 0, 5)) || s.level.length !== 40) return false;
+    if (!Array.isArray(s.mortgaged)) return false;
+    if (!isInt(s.round, 0, 1e6) || !isInt(s.turn, 0, s.phase === 'lobby' ? 1e6 : s.players.length - 1)) return false;
+    if (!['evSeq', 'logSeq'].every((k) => isNum(s[k])) || !['turnNo', 'chatSeq', 'tradeSeq'].every((k) => opt(s[k], isNum))) return false;
+    if (!['startedAt', 'turnAt', 'pauseAt', 'endAt'].every((k) => opt(s[k], isNum))) return false;
+    if (!['buySq', 'landSq', 'denied'].every((k) => opt(s[k], (i) => isInt(i, 0, 39)))) return false;
+    if (!opt(s.hostId, isId) || !opt(s.roller, isId) || !opt(s.stage, isStr) || !opt(s.endWhy, isStr)) return false;
+    if (!opt(s.dice, (d) => arrOf(d, (x) => isInt(x, 1, 6)))) return false;
+    if (!opt(s.events, (ev) => arrOf(ev, isEvent))) return false;
+    if (!opt(s.lastCard, (c) => isObj(c) && isCard(c.deck, c.id) && isId(c.pid))) return false;
+    if (!arrOf(s.log, (l) => isObj(l) && isNum(l.i) && isStr(l.m))) return false;
+    if (!opt(s.chat, (c) => arrOf(c, (m) => isObj(m) && isNum(m.n) && isNum(m.at) && isId(m.u) && isId(m.ch) && isStr(m.x) && opt(m.nm, isStr)))) return false;
+    if (!arrOf(s.debts, (d) => isObj(d) && isId(d.d) && opt(d.c, isId) && isNum(d.a))) return false;
+    if (!opt(s.trade, isDeal) || !opt(s.tradeLast, isDeal)) return false;
+    if (!opt(s.approval, (a) => isObj(a) && isInt(a.i, 0, 39) && isNum(a.price) && isNum(a.at) && isId(a.by) && isId(a.team))) return false;
+    if (!opt(s.ranking, (r) => arrOf(r, (x) => isObj(x) && isId(x.id) && isNum(x.worth)))) return false;
+    if (!opt(s.banned, (b) => arrOf(b, isStr)) || !opt(s.out, (b) => arrOf(b, isStr))) return false;
+    if (!opt(s.decks, (d) => isObj(d) && Object.values(d).every(Array.isArray))) return false;
+    if (s.phase !== 'lobby' && !getP(s, s.players[s.turn].id)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // která role v týmové hře smí akci provést (roll = hráč u kostky); ostatní akce nejsou týmové
 const ROLE_OF = {
   roll: 'roll',
@@ -1343,16 +1437,18 @@ const ROLE_OF = {
   acceptTrade: 'trade',
   rejectTrade: 'trade',
 };
-export const actionRole = (t) => ROLE_OF[t] || null;
+// jen vlastní klíče – jinak by akce typu „constructor“ nebo „__proto__“ sáhla na Object.prototype
+const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+export const actionRole = (t) => (own(ROLE_OF, t) ? ROLE_OF[t] : null);
 
 export function applyAction(s, actor, a, ctx) {
-  const fn = a && ACTIONS[a.t];
+  const fn = a && typeof a === 'object' && own(ACTIONS, a.t) ? ACTIONS[a.t] : null;
   if (!fn) return 'Neznámá akce.';
   // týmová hra: člověk jedná za svůj tým, pokud na to má roli
   let who = actor;
   let by = null;
   if (teamPlay(s)) {
-    const role = ROLE_OF[a.t];
+    const role = actionRole(a.t);
     const m = memberOf(s, actor);
     if (role) {
       const e = roleError(s, actor, role, ctx.online);
@@ -1374,7 +1470,8 @@ export function applyAction(s, actor, a, ctx) {
     settleDebts(s);
     // čas na tah stojí po dobu obchodu a dluhů
     const pausedNow = isPaused(s);
-    if (!pausedBefore && pausedNow) s.pauseAt = ctx.now;
+    // (i když se čekání přeneslo do nového tahu – nextTurn pauseAt maže, dluh ostatních ale trvá)
+    if (pausedNow && !s.pauseAt) s.pauseAt = ctx.now;
     else if (pausedBefore && !pausedNow && s.pauseAt) {
       if (s.turnAt) s.turnAt += ctx.now - s.pauseAt;
       s.pauseAt = null;

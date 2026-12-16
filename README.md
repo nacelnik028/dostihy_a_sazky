@@ -129,8 +129,8 @@ zapnout se dají znovu na záložce Actions.
 - Hra má **zvuky** (kostky, kopyta, peníze, karty, fanfáry). Vypínají se tlačítkem s reproduktorem nebo klávesou **M**.
 - Na počítači **mezerník** hodí kostkou nebo ukončí tah. Kostkou jde hodit i klepnutím na kostku uprostřed plánu.
 - Pravidla jsou kdykoli k dispozici pod tlačítkem s knížkou („Jak se hraje“).
-- Vedle průběhu hry je **chat**. V týmové hře má dva kanály: **🔒 tým** (druhý tým zprávy v aplikaci
-  nevidí) a **📣 všichni**. Nové zprávy ukáže počítadlo, a když chat není na obrazovce, i krátké upozornění.
+- Vedle průběhu hry je **chat**. V týmové hře má dva kanály: **🔒 tým** (druhý tým zprávy nevidí ani
+  v databázi – čtení hlídají pravidla) a **📣 všichni**. Nové zprávy ukáže počítadlo, a když chat není na obrazovce, i krátké upozornění.
 
 ### Dva týmy
 
@@ -181,6 +181,10 @@ Jména, ceny, poplatky i texty karet se mění v souboru [`js/config.js`](js/con
 - Hostitelův prohlížeč každou žádost ověří herním enginem: je hráč na tahu? má dost peněz? smí stavět?
   Kostkou hází hostitel, ne hráč.
 - Žádost nejde podvrhnout za jiného hráče (pravidla kontrolují ID přihlášeného uživatele).
+- Týmové zprávy chatu nejsou ve stavu hry (ten si přečte každý, kdo zná kód), ale zvlášť
+  v `rooms/KÓD/tchat/ID_TÝMU`. Číst je pravidla dovolí jen členům daného týmu.
+- Aplikace vykreslí jen stav hry, který projde kontrolou (`validState` v enginu). Upravený stav
+  od hostitele tak ostatním nepodstrčí do stránky vlastní kód.
 - Pořadí karet se nikde neukládá, karta se losuje až při tažení, takže nejde dopředu vykoukat.
 - Když hostitel vypadne (zavře prohlížeč, zhasne mobil), roli **automaticky převezme** jiný online hráč.
   Pravidla to dovolí jen tehdy, když je původní hostitel opravdu offline.
