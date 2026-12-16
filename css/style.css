@@ -3873,6 +3873,7 @@ body:has(.overlay) #app *::after {
 }
 .modal.tres h2 {
   margin: 6px 0 4px;
+  padding-right: 0;
 }
 .tres-big {
   width: 72px;
