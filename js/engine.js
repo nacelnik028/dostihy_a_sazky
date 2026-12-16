@@ -2,7 +2,7 @@
 //  Herní logika. Nepracuje s DOM ani se sítí.
 //  Stav hry je jeden JSON objekt; akce ho mění přes applyAction().
 // ============================================================
-import { BOARD, STABLES, RULES, CARDS, DECKS, PLAYER_COLORS } from './config.js';
+import { BOARD, STABLES, RULES, CARDS, DECKS, PLAYER_COLORS, SETTINGS_OPTIONS } from './config.js';
 
 // ---------- pomocné tabulky ----------
 function indexesOf(type) {
@@ -105,7 +105,7 @@ export function newRoom(hostId, hostName, color) {
     v: 1,
     phase: 'lobby', // lobby | playing | over
     hostId,
-    settings: { startMoney: RULES.startMoney, startBonus: RULES.startBonus, limitType: 'none', limitValue: 0 },
+    settings: { startMoney: RULES.startMoney, startBonus: RULES.startBonus, limitType: 'none', limitValue: 0, turnTime: 0, goal: 0 },
     players: [],
     turn: 0,
     round: 1,
@@ -120,6 +120,11 @@ export function newRoom(hostId, hostName, color) {
     debts: [], // {d: dlužník, c: věřitel|null (banka), a: částka}
     trade: null,
     tradeSeq: 0,
+    tradeLast: null, // výsledek posledního obchodu {id, from, to, r: ok|no|cancel|timeout, give, want}
+    turnAt: null, // kdy začal tah (pro čas na tah)
+    pauseAt: null, // od kdy čas na tah stojí (obchod nebo dluh)
+    endAt: null, // kdy hru ukončí hostitel (naplánovaný konec)
+    endWhy: null,
     events: [],
     evSeq: 0,
     log: [],
@@ -419,11 +424,17 @@ function nextTurn(s, ctx) {
   s.dice = [];
   s.buySq = null;
   s.landSq = null;
+  s.turnAt = ctx.now;
+  s.pauseAt = null;
+  s.tradeLast = null;
   log(s, `Na tahu je ${pn(s.players[i].id)}.`);
 }
 
 function endGame(s, why) {
   s.phase = 'over';
+  s.endWhy = why;
+  s.endAt = null;
+  s.pauseAt = null;
   s.trade = null;
   s.debts = [];
   const alive = activeP(s)
@@ -432,7 +443,7 @@ function endGame(s, why) {
   const dead = [...s.out].reverse().map((id) => ({ id, worth: 0 }));
   s.ranking = [...alive, ...dead];
   if (!alive.length) return;
-  if (why === 'limit') log(s, `Konec hry! Vítězí ${pn(alive[0].id)} s jměním ${fmt(alive[0].worth)}.`);
+  if (why !== 'last') log(s, `Konec hry! Vítězí ${pn(alive[0].id)} s jměním ${fmt(alive[0].worth)}.`);
   else log(s, `Vítězem je ${pn(alive[0].id)}!`);
 }
 
@@ -549,6 +560,36 @@ function cleanItems(x) {
   };
 }
 
+// čas na tah stojí, dokud se čeká na obchod nebo na splacení dluhu
+export const isPaused = (s) => !!s.trade || s.debts.length > 0;
+
+// kolik ms zbývá na tah (null = bez limitu)
+export function turnLeft(s, now) {
+  const t = s.settings && s.settings.turnTime;
+  if (!t || s.phase !== 'playing' || !s.turnAt) return null;
+  return s.turnAt + t * 1000 - (s.pauseAt || now);
+}
+
+// Obchod nabízí hráč na tahu – kdykoli během tahu, i před koupí koně.
+// Když někdo dluží, smí obchod nabídnout jen dlužník (sehnat peníze může i výměnou).
+export function tradeError(s, id) {
+  if (s.phase !== 'playing') return 'Hra neběží.';
+  const p = getP(s, id);
+  if (!p || p.bankrupt) return 'Nejsi ve hře.';
+  if (s.trade) return s.trade.from === id ? 'Už čekáš na odpověď na jinou nabídku.' : 'Právě probíhá jiný obchod.';
+  if (s.debts.length) return s.debts.some((d) => d.d === id) ? null : 'Čeká se na splacení dluhu.';
+  if (curP(s).id !== id) return 'Obchod můžeš nabídnout na svém tahu (nebo když dlužíš).';
+  return null;
+}
+
+// popis položek obchodu do průběhu hry
+function itemsText(it) {
+  const parts = it.sq.map((i) => BOARD[i].name);
+  if (it.money) parts.push(fmt(it.money));
+  if (it.passes) parts.push(`propustka ×${it.passes}`);
+  return parts.length ? parts.join(', ') : 'nic';
+}
+
 const sqIndex = (a) => (Number.isInteger(a.i) && a.i >= 0 && a.i < 40 ? a.i : -1);
 
 // ---------- akce ----------
@@ -556,6 +597,47 @@ const ACTIONS = {
   // prázdná akce – nový hostitel ji pošle po převzetí, aby se zapsal do stavu
   ping() {
     return null;
+  },
+
+  // hlídání času – posílá ho hostitel, když vyprší čas na tah nebo hostitelem určený konec hry
+  tick(s, id, a, ctx) {
+    if (s.phase !== 'playing') return 'Hra neběží.';
+    if (!getP(s, id)) return 'Nejsi ve hře.';
+    if (s.endAt && ctx.now >= s.endAt) {
+      log(s, 'Vypršel čas, který hostitel určil do konce hry.');
+      endGame(s, 'host');
+      return null;
+    }
+    const left = turnLeft(s, ctx.now);
+    if (left !== null && left <= 0 && !isPaused(s)) {
+      const p = curP(s);
+      log(s, `${pn(p.id)} nestihl(a) tah – čas vypršel.`);
+      if (s.stage === 'buy') log(s, `${pn(p.id)} nekupuje ${BOARD[s.buySq].name}.`);
+      nextTurn(s, ctx);
+      return null;
+    }
+    return 'Ještě není čas.';
+  },
+
+  // hostitel ukončí hru hned (min = 0), za několik minut, nebo plánovaný konec zruší (min = -1)
+  hostEnd(s, id, a, ctx) {
+    if (s.phase !== 'playing') return 'Hra neběží.';
+    if (id !== s.hostId) return 'Hru může ukončit jen hostitel.';
+    const m = Number(a.min);
+    if (m === 0) {
+      log(s, 'Hostitel ukončil hru.');
+      endGame(s, 'host');
+      return null;
+    }
+    if (m === -1) {
+      if (!s.endAt) return 'Konec hry není naplánovaný.';
+      s.endAt = null;
+      log(s, 'Hostitel zrušil plánovaný konec hry.');
+      return null;
+    }
+    if (!SETTINGS_OPTIONS.endIn.includes(m)) return 'Neplatný čas.';
+    s.endAt = ctx.now + m * 60000;
+    log(s, `Hostitel ukončí hru za ${m} min.`);
   },
 
   // --- lobby ---
@@ -607,6 +689,8 @@ const ACTIONS = {
       st.limitType = a.limitType;
       st.limitValue = a.limitType === 'none' ? 0 : Math.max(5, Math.min(300, a.limitValue | 0));
     }
+    if (SETTINGS_OPTIONS.turnTime.includes(a.turnTime)) st.turnTime = a.turnTime;
+    if (SETTINGS_OPTIONS.goal.includes(a.goal)) st.goal = a.goal;
   },
 
   start(s, id, a, ctx) {
@@ -632,10 +716,15 @@ const ACTIONS = {
       landSq: null,
       debts: [],
       trade: null,
+      tradeLast: null,
       lastCard: null,
       out: [],
       ranking: null,
       startedAt: ctx.now,
+      turnAt: ctx.now,
+      pauseAt: null,
+      endAt: null,
+      endWhy: null,
     });
     log(s, `Hra začíná! Pořadí: ${s.players.map((p) => pn(p.id)).join(', ')}.`);
     log(s, `Na tahu je ${pn(s.players[0].id)}.`);
@@ -647,7 +736,7 @@ const ACTIONS = {
     if (!getP(s, s.hostId)) s.hostId = id;
     for (const id of s.banned || []) removePlayer(s, id);
     for (const p of s.players) Object.assign(p, { money: 0, pos: 0, jail: false, skip: 0, bankrupt: false, passes: [] });
-    Object.assign(s, { phase: 'lobby', ranking: null, out: [], trade: null, debts: [], lastCard: null, dice: [] });
+    Object.assign(s, { phase: 'lobby', ranking: null, out: [], trade: null, tradeLast: null, debts: [], lastCard: null, dice: [], endAt: null, endWhy: null, turnAt: null, pauseAt: null });
     log(s, 'Nová hra – čeká se na spuštění.');
   },
 
@@ -776,38 +865,59 @@ const ACTIONS = {
   },
 
   // --- obchod ---
-  trade(s, id, a) {
-    const e = turnErr(s, id);
+  trade(s, id, a, ctx) {
+    const e = tradeError(s, id);
     if (e) return e;
-    if (s.stage === 'buy') return 'Nejdřív se rozhodni o koupi.';
     const to = getP(s, a.to);
     if (!to || to.bankrupt || to.id === id) return 'Neplatný obchodní partner.';
     const give = cleanItems(a.give);
     const want = cleanItems(a.want);
     const empty = (x) => !x.sq.length && !x.money && !x.passes;
     if (empty(give) && empty(want)) return 'Obchod je prázdný.';
+    if (debtOf(s, id) && give.money) return 'Dokud dlužíš, nemůžeš nabízet peníze – jdou na splacení dluhu.';
     const err = itemsError(s, id, give) || itemsError(s, to.id, want);
     if (err) return err;
-    s.trade = { id: ++s.tradeSeq, from: id, to: to.id, give, want };
-    log(s, `${pn(id)} nabízí obchod → ${pn(to.id)}.`);
+    s.trade = { id: ++s.tradeSeq, from: id, to: to.id, give, want, at: ctx.now };
+    log(s, `${pn(id)} nabízí obchod → ${pn(to.id)}: dává ${itemsText(give)}, chce ${itemsText(want)}.`);
+  },
+
+  // protinávrh: příjemce nabídku upraví a pošle zpět (give/want jsou z jeho pohledu)
+  counterTrade(s, id, a, ctx) {
+    const t = s.trade;
+    if (!t || t.to !== id) return 'Nemáš žádnou nabídku.';
+    const give = cleanItems(a.give);
+    const want = cleanItems(a.want);
+    const empty = (x) => !x.sq.length && !x.money && !x.passes;
+    if (empty(give) && empty(want)) return 'Obchod je prázdný.';
+    if ((debtOf(s, id) && give.money) || (debtOf(s, t.from) && want.money)) return 'Kdo dluží, nemůže v obchodu dávat peníze – jdou na splacení dluhu.';
+    const err = itemsError(s, id, give) || itemsError(s, t.from, want);
+    if (err) return err;
+    s.tradeLast = { id: t.id, from: t.from, to: t.to, r: 'counter', give: t.give, want: t.want };
+    s.trade = { id: ++s.tradeSeq, from: id, to: t.from, give, want, at: t.at || ctx.now, counter: true };
+    log(s, `${pn(id)} posílá protinávrh → ${pn(t.from)}: dává ${itemsText(give)}, chce ${itemsText(want)}.`);
   },
 
   cancelTrade(s, id) {
-    if (!s.trade || s.trade.from !== id) return 'Nemáš žádnou nabídku.';
+    const t = s.trade;
+    if (!t || t.from !== id) return 'Nemáš žádnou nabídku.';
+    s.tradeLast = { id: t.id, from: t.from, to: t.to, r: 'cancel', give: t.give, want: t.want };
     s.trade = null;
     log(s, `${pn(id)} ruší nabídku obchodu.`);
   },
 
   rejectTrade(s, id) {
-    if (!s.trade || s.trade.to !== id) return 'Nemáš žádnou nabídku.';
-    log(s, `${pn(id)} odmítá obchod.`);
+    const t = s.trade;
+    if (!t || t.to !== id) return 'Nemáš žádnou nabídku.';
+    s.tradeLast = { id: t.id, from: t.from, to: t.to, r: 'no', give: t.give, want: t.want };
+    log(s, `${pn(id)} odmítá obchod od ${pn(t.from)}.`);
     s.trade = null;
   },
 
   acceptTrade(s, id) {
     const t = s.trade;
     if (!t || t.to !== id) return 'Nemáš žádnou nabídku.';
-    if (s.debts.length) return 'Teď nelze obchodovat – čeká se na splacení dluhu.';
+    if (s.debts.length && !s.debts.some((d) => d.d === t.from || d.d === t.to))
+      return 'Teď nelze obchodovat – čeká se na splacení dluhu.';
     const err = itemsError(s, t.from, t.give) || itemsError(s, t.to, t.want);
     if (err) return err;
     const A = getP(s, t.from);
@@ -820,17 +930,37 @@ const ACTIONS = {
     const fromB = B.passes.splice(0, t.want.passes);
     B.passes.push(...fromA);
     A.passes.push(...fromB);
+    s.tradeLast = { id: t.id, from: t.from, to: t.to, r: 'ok', give: t.give, want: t.want };
     s.trade = null;
-    log(s, `${pn(A.id)} a ${pn(B.id)} uzavírají obchod.`);
+    log(s, `${pn(B.id)} přijímá obchod od ${pn(A.id)}: ${pn(A.id)} dává ${itemsText(t.give)}, ${pn(B.id)} dává ${itemsText(t.want)}.`);
   },
 };
 
 export function applyAction(s, actor, a, ctx) {
   const fn = a && ACTIONS[a.t];
   if (!fn) return 'Neznámá akce.';
+  const pausedBefore = s.phase === 'playing' && isPaused(s);
   const err = fn(s, actor, a, ctx);
   if (err) return err;
-  if (s.phase === 'playing') settleDebts(s);
+  if (s.phase === 'playing') {
+    settleDebts(s);
+    // čas na tah stojí po dobu obchodu a dluhů
+    const pausedNow = isPaused(s);
+    if (!pausedBefore && pausedNow) s.pauseAt = ctx.now;
+    else if (pausedBefore && !pausedNow && s.pauseAt) {
+      if (s.turnAt) s.turnAt += ctx.now - s.pauseAt;
+      s.pauseAt = null;
+    }
+    // cílové jmění: kdo ho dosáhne (a nikdo nedluží), hra končí
+    const goal = s.settings.goal;
+    if (goal && !s.debts.length) {
+      const w = activeP(s).find((p) => netWorth(s, p.id) >= goal);
+      if (w) {
+        log(s, `${pn(w.id)} dosahuje cílového jmění ${fmt(goal)}!`);
+        endGame(s, 'goal');
+      }
+    }
+  }
   delete s._ev;
   return null;
 }

@@ -42,6 +42,12 @@ export const SETTINGS_OPTIONS = {
     { v: 'minutes:90', label: '90 minut' },
     { v: 'minutes:120', label: '120 minut' },
   ],
+  // čas na jeden tah v sekundách (0 = bez limitu); po vypršení tah propadá
+  turnTime: [0, 60, 90, 120, 180, 300],
+  // hra skončí, jakmile někdo dosáhne tohoto jmění (0 = bez cíle)
+  goal: [0, 100000, 150000, 200000, 300000],
+  // za kolik minut může hostitel během hry ukončit hru
+  endIn: [1, 2, 5, 10, 15, 30],
 };
 
 // Barvy polí, které nepatří ke stájím (musí se lišit od barev stájí výše).

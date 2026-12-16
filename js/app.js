@@ -54,6 +54,32 @@ const sndBtn = () =>
     sound.on ? 'snd-on' : 'snd-off'
   )}</button>`;
 
+// ---------- celá obrazovka ----------
+const FS_OK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const fsBtn = () =>
+  FS_OK
+    ? `<button class="icon-btn fs-btn" data-a="fullscreen" title="${fsOn() ? 'Zrušit celou obrazovku' : 'Celá obrazovka'} (F)" aria-label="Celá obrazovka" aria-pressed="${fsOn()}">${icon(
+        fsOn() ? 'fs-off' : 'fs'
+      )}</button>`
+    : '';
+function toggleFullscreen() {
+  if (!FS_OK) return;
+  const d = document;
+  if (fsOn()) return (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  const el = d.documentElement;
+  const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+  if (r && r.catch) r.catch(() => toast('Celou obrazovku se nepodařilo zapnout.', 'err'));
+}
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange'])
+  document.addEventListener(ev, () => document.querySelectorAll('.fs-btn').forEach((b) => (b.outerHTML = fsBtn())));
+
+const mmss = (ms) => {
+  const t = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
+const nowMs = () => (A.backend ? A.backend.now() : Date.now());
+
 const A = {
   backend: null,
   backendErr: null,
@@ -170,7 +196,7 @@ function showHome(prefill = '', msg = '') {
       <div class="row"><input id="h-code" class="code-in" maxlength="5" placeholder="KÓD" value="${esc(prefill)}" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="btn secondary" data-a="joinCode">Připojit se</button></div>`;
   }
   app.innerHTML = `<div class="screen home-screen">
-      <div class="screen-tools">${sndBtn()}</div>
+      <div class="screen-tools">${fsBtn()}${sndBtn()}</div>
       <header class="hero">
         ${emblem('hero-emblem')}
         <div class="xgreet">Veselé Vánoce</div>
@@ -385,7 +411,7 @@ async function drainQueue() {
         if ((s.acts || []).includes(job.id)) return DUP;
         if (!a || typeof a !== 'object' || typeof a.t !== 'string') return 'Neplatná akce.';
         if (s.hostId !== A.me && E.getP(s, A.me)) s.hostId = A.me;
-        const err = E.applyAction(s, job.uid, a, { rng: rand, now: Date.now(), online });
+        const err = E.applyAction(s, job.uid, a, { rng: rand, now: nowMs(), online });
         if (err) return err;
         s.acts = [...(s.acts || []).slice(-30), job.id];
         return null;
@@ -587,6 +613,11 @@ function reactTo(prev, s) {
   if (s.players.some((p) => p.skip > 0 && !(P0(p.id).skip > 0))) sfx('limp', 150);
   if (s.players.some((p) => !p.jail && P0(p.id).jail && p.passes.length < (P0(p.id).passes || []).length)) sfx('pass');
   if (s.trade && s.trade.to === A.me && (!prev.trade || prev.trade.id !== s.trade.id)) sfx('trade', 200);
+  if (prev.trade && (!s.trade || s.trade.id !== prev.trade.id) && s.tradeLast && s.tradeLast.id === prev.trade.id) showTradeResult(s.tradeLast);
+  if (s.endAt && s.endAt !== prev.endAt) {
+    toast(`Hostitel ukončí hru za ${Math.round((s.endAt - nowMs()) / 60000)} min.`);
+    sfx('alarm');
+  } else if (!s.endAt && prev.endAt) toast('Plánovaný konec hry je zrušený.');
   if (s.debts.some((d) => d.d === A.me) && !prev.debts.some((d) => d.d === A.me)) sfx('alarm', 250);
   const c0 = E.curP(prev);
   const c1 = E.curP(s);
@@ -683,7 +714,7 @@ function renderLobby() {
     A.modal = null;
     resetMoney();
     app.innerHTML = `<div class="screen lobby-screen"><div class="card lobby">
-      <div class="card-top">${emblem('sm')}<div class="ct-text"><div class="eyebrow">Příprava hry</div><h1 class="title small">${GAME_NAME}</h1></div>${sndBtn()}</div>
+      <div class="card-top">${emblem('sm')}<div class="ct-text"><div class="eyebrow">Příprava hry</div><h1 class="title small">${GAME_NAME}</h1></div>${fsBtn()}${sndBtn()}</div>
       <div class="room-code"><span>Kód hry</span><div class="code-box">${codeTilesHtml()}${eyeBtn('code-eye')}</div><small class="code-hint">${
         IS_TOUCH ? 'Klepnutím' : 'Kliknutím'
       } na kód ho zkopíruješ, i když je schovaný.</small></div>
@@ -748,7 +779,7 @@ function renderLobby() {
     const st = s.settings;
     const limVal = st.limitType === 'none' ? 'none' : `${st.limitType}:${st.limitValue}`;
     const limLabel = (SETTINGS_OPTIONS.limits.find((l) => l.v === limVal) || {}).label || limVal;
-    const opts = (list, cur) => list.map((v) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${E.fmt(v)}</option>`).join('');
+    const opts = (list, cur, lab = E.fmt) => list.map((v) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(lab(v))}</option>`).join('');
     settingsEl.innerHTML =
       '<h3>Nastavení</h3>' +
       (host
@@ -758,10 +789,15 @@ function renderLobby() {
             <label class="wide"><span>Délka hry</span><select data-set="limit">${SETTINGS_OPTIONS.limits
               .map((l) => `<option value="${l.v}" ${l.v === limVal ? 'selected' : ''}>${esc(l.label)}</option>`)
               .join('')}</select></label>
-          </div>`
+            <label><span>Čas na tah</span><select data-set="turnTime">${opts(SETTINGS_OPTIONS.turnTime, st.turnTime || 0, turnTimeLabel)}</select></label>
+            <label><span>Konec při jmění</span><select data-set="goal">${opts(SETTINGS_OPTIONS.goal, st.goal || 0, goalLabel)}</select></label>
+          </div>
+          <p class="muted small set-hint">Když vyprší čas na tah, tah propadá. Jakmile někdo dosáhne zvoleného jmění, hra končí a vyhrává nejbohatší.</p>`
         : `<div class="setstats"><div><span>Kapitál</span><b>${E.fmt(st.startMoney)}</b></div><div><span>Za Start</span><b>${E.fmt(
             st.startBonus
-          )}</b></div><div><span>Délka</span><b>${esc(limLabel)}</b></div></div>`);
+          )}</b></div><div><span>Délka</span><b>${esc(limLabel)}</b></div><div><span>Čas na tah</span><b>${esc(
+            turnTimeLabel(st.turnTime || 0)
+          )}</b></div><div><span>Konec při jmění</span><b>${esc(goalLabel(st.goal || 0))}</b></div></div>`);
   }
   const n = s.players.length;
   $('#lb-start').innerHTML = host
@@ -772,6 +808,14 @@ function renderLobby() {
     ? '<p class="waiting">Čeká se, až hostitel spustí hru<span class="dots"></span></p>'
     : '';
 }
+
+function turnTimeLabel(v) {
+  if (!v) return 'Bez limitu';
+  if (v < 60) return `${v} s`;
+  const m = v / 60;
+  return Number.isInteger(m) ? `${m} ${plural(m, 'minuta', 'minuty', 'minut')}` : `${String(m).replace('.', ',')} minuty`;
+}
+const goalLabel = (v) => (v ? E.fmt(v) : 'Bez cíle');
 
 // ---------- herní plán ----------
 function cellPos(i) {
@@ -805,19 +849,20 @@ function cellHtml(b, i) {
     const sub = b.type === 'start' ? '<div class="csub" id="start-bonus"></div>' : b.type === 'jail' ? '<div class="csub">do šestky</div>' : '';
     inner = `<div class="cbody"><div class="cname">${esc(b.name)}</div>${sub}</div>`;
   }
-  return `<div class="cell ${sideOf(i)} t-${b.type}${b.type === 'card' ? ` deck-${b.deck}` : ''}" style="${sc}grid-row:${r};grid-column:${c}" data-a="sq" data-i="${i}">${inner}<div class="tokens"></div></div>`;
+  const badge = E.isOwnable(i) ? '<span class="obadge" aria-hidden="true"></span>' : '';
+  return `<div class="cell ${sideOf(i)} t-${b.type}${b.type === 'card' ? ` deck-${b.deck}` : ''}" style="${sc}grid-row:${r};grid-column:${c}" data-a="sq" data-i="${i}">${inner}${badge}<div class="tokens"></div></div>`;
 }
 
 function buildGame() {
   A.screen = 'game';
   app.innerHTML = `
     <div class="game">
+      <aside class="logcol"><section class="panel log-panel"><div class="ph"><h3>Průběh hry</h3></div><div id="log" class="log"></div></section></aside>
       <div class="board-wrap"><div class="board" id="board">${BOARD.map(cellHtml).join('')}<div class="bcenter" id="center"></div></div></div>
       <aside class="side">
         <div class="topbar" id="topbar"></div>
         <section class="panel me-panel" id="me"></section>
         <section class="panel players-panel" id="players"></section>
-        <section class="panel log-panel"><div class="ph"><h3>Průběh hry</h3></div><div id="log" class="log"></div></section>
       </aside>
     </div>`;
   A.cells = [...document.querySelectorAll('#board .cell')];
@@ -847,13 +892,26 @@ function drawCells() {
     el.classList.toggle('owned', !!op);
     el.classList.toggle('mine', !!op && op.id === A.me);
     el.style.setProperty('--own', op ? op.color : 'transparent');
+    el.dataset.owner = op ? op.id : '';
     el.title = op ? `${BOARD[i].name} – majitel: ${op.name}` : `${BOARD[i].name} – volné`;
+    const badge = el.querySelector('.obadge');
+    if (badge) badge.textContent = op ? initial(op.name) : '';
     const lvl = el.querySelector('.lvl');
     if (lvl) {
       const lv = s.level[i];
       lvl.innerHTML = lv === 5 ? '<span class="vc">★</span>' : '<i></i>'.repeat(lv);
     }
   });
+}
+
+const initial = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
+
+// zvýraznění majetku jednoho hráče na plánu (najetí myší na hráče)
+function focusOwner(pid) {
+  const board = $('#board');
+  if (!board) return;
+  board.classList.toggle('focus-own', !!pid);
+  A.cells.forEach((c) => c.classList.toggle('pf', !!pid && c.dataset.owner === pid));
 }
 
 function drawTokens(moving) {
@@ -917,7 +975,7 @@ function drawCenter() {
     const mine = cp.id === A.me;
     turn = `<div class="turnbar ${mine ? 'mine' : ''}"><span class="tok xs" style="--pc:${cp.color}">${horse()}</span>${
       mine ? '<b>Jsi na tahu</b>' : `<span>Na tahu: <b>${esc(cp.name)}</b></span>`
-    }</div>`;
+    }${s.settings.turnTime ? `<span class="ttime" data-clock="turn" title="Zbývající čas na tah"></span>` : ''}</div>`;
   }
   const roll = canRoll(s);
   const dice = (s.dice && s.dice.length ? s.dice : [0]).map((v) => dieHtml(v)).join('');
@@ -926,7 +984,8 @@ function drawCenter() {
     return `<div class="deck deck-${d}" title="Balíček ${DECKS[d].name} – ${n} ${plural(n, 'karta', 'karty', 'karet')}"><div class="deck-face"><b>${DECKS[d].name}</b></div><small>${n} ${plural(n, 'karta', 'karty', 'karet')}</small></div>`;
   };
   let notes = '';
-  if (s.trade) notes += `<div class="cnote">Obchod: ${nameHtml(E.getP(s, s.trade.from))} → ${nameHtml(E.getP(s, s.trade.to))}</div>`;
+  if (s.trade) notes += `<div class="cnote trade">Obchod: ${nameHtml(E.getP(s, s.trade.from))} → ${nameHtml(E.getP(s, s.trade.to))} <i>čeká na odpověď</i></div>`;
+  if (s.endAt && s.phase === 'playing') notes += `<div class="cnote end">${icon('flag')} Hostitel ukončí hru za <b data-clock="end"></b></div>`;
   if (s.debts.length) notes += '<div class="cnote">Čeká se na splacení dluhu</div>';
   c.innerHTML = `<div class="track"></div><div class="cc">
     <div class="logo">${GAME_NAME}</div>
@@ -944,35 +1003,65 @@ function drawCenter() {
   </div>`;
 }
 
-// ---------- horní lišta ----------
+// ---------- horní lišta a časomíry ----------
 function clockText() {
   const s = A.s;
   if (!s || s.settings.limitType !== 'minutes' || !s.startedAt) return '';
-  const left = s.phase === 'over' ? 0 : Math.max(0, s.startedAt + s.settings.limitValue * 60000 - Date.now());
-  const m = Math.floor(left / 60000);
-  const sec = Math.floor((left % 60000) / 1000);
-  return `${m}:${String(sec).padStart(2, '0')}`;
+  const left = s.phase === 'over' ? 0 : s.startedAt + s.settings.limitValue * 60000 - nowMs();
+  return mmss(left);
 }
 
 function tickClock() {
+  const s = A.s;
+  if (!s || !A.room) return;
+  const now = nowMs();
   const el = $('#tb-clock');
-  if (!el || !A.s) return;
-  el.textContent = clockText();
-  const left = A.s.startedAt + A.s.settings.limitValue * 60000 - Date.now();
-  el.parentElement.classList.toggle('low', left < 5 * 60000);
+  if (el) {
+    el.textContent = clockText();
+    el.parentElement.classList.toggle('low', s.startedAt + s.settings.limitValue * 60000 - now < 5 * 60000);
+  }
+  const endLeft = s.endAt ? s.endAt - now : null;
+  document.querySelectorAll('[data-clock="end"]').forEach((x) => {
+    x.textContent = endLeft === null ? '' : mmss(endLeft);
+    x.classList.toggle('low', endLeft !== null && endLeft < 60000);
+  });
+  const left = E.turnLeft(s, now);
+  const paused = E.isPaused(s);
+  document.querySelectorAll('[data-clock="turn"]').forEach((x) => {
+    x.hidden = left === null;
+    if (left === null) return;
+    x.textContent = paused ? `${mmss(left)} ⏸` : mmss(left);
+    x.title = paused ? 'Čas na tah stojí (obchod nebo dluh)' : 'Zbývající čas na tah';
+    x.classList.toggle('low', !paused && left < 15000);
+  });
+  hostTick(now, left, paused);
+}
+
+// Hostitel hlídá čas: po vypršení času na tah nebo plánovaného konce pošle akci „tick“,
+// engine pak čas ověří sám.
+let lastTick = 0;
+function hostTick(now, left, paused) {
+  const s = A.s;
+  if (!s || s.phase !== 'playing' || !A.hostOff || !A.meta || A.meta.hostUid !== A.me) return;
+  const due = (s.endAt && now >= s.endAt) || (left !== null && left <= 0 && !paused);
+  if (!due || Date.now() - lastTick < 3000) return;
+  lastTick = Date.now();
+  A.backend.send(A.room, { t: 'tick' }).catch(() => {});
 }
 
 function drawTopbar() {
   const s = A.s;
   const st = s.settings;
   const round =
-    st.limitType === 'rounds' ? `Kolo <b>${Math.min(s.round, st.limitValue)}</b><small>/${st.limitValue}</small>` : `Kolo <b>${s.round}</b>`;
+    st.limitType === 'rounds'
+      ? `<span class="tb-lbl">Kolo</span> <b>${Math.min(s.round, st.limitValue)}</b><small>/${st.limitValue}</small>`
+      : `<span class="tb-lbl">Kolo</span> <b>${s.round}</b>`;
   const clock = st.limitType === 'minutes' ? `<span class="tb-item" title="Zbývající čas hry">${icon('clock')}<b id="tb-clock">${clockText()}</b></span>` : '';
   $('#topbar').innerHTML = `
     <span class="room-chip">${codeTilesHtml('mini', `Kopírovat kód hry${LOCAL ? ' (lokální testovací režim)' : ''}`)}${eyeBtn('rc-eye')}</span>
-    <span class="tb-item">${round}</span>${clock}
+    <span class="tb-item" title="Kolo">${round}</span>${clock}
     <span class="tb-spacer"></span>
-    ${sndBtn()}
+    ${fsBtn()}${sndBtn()}
     <button class="icon-btn" data-a="rules" title="Pravidla" aria-label="Pravidla">${icon('book')}</button>
     <button class="icon-btn" data-a="leaveRoom" title="Odejít na úvod" aria-label="Odejít na úvod">${icon('exit')}</button>`;
   tickClock();
@@ -1080,17 +1169,19 @@ function drawMe() {
   }
   const cp = E.curP(s);
   const myTurn = s.phase === 'playing' && cp.id === A.me && !me.bankrupt;
+  const timer = myTurn && s.settings.turnTime ? '<span class="me-timer" data-clock="turn"></span>' : '';
   const tags = [];
   if (me.jail && s.phase === 'playing') tags.push('<span class="tag red">Distanc</span>');
   if (me.skip > 0 && s.phase === 'playing') tags.push(`<span class="tag">${esc(SKIP_NAME)}</span>`);
   if (me.passes.length) tags.push(`<span class="tag gold">Propustka ×${me.passes.length}</span>`);
   const head = `<div class="me-head"><span class="tok xl" style="--pc:${me.color}">${horse()}</span><div class="me-info"><div class="me-name">${esc(me.name)}${
-    myTurn ? '<span class="turn-pill">na tahu</span>' : ''
+    myTurn ? `<span class="turn-pill">na tahu</span>${timer}` : ''
   }</div><div class="me-money money" data-pid="${me.id}">${moneyText(me)}</div><div class="me-worth">Celkové jmění ${E.fmt(E.netWorth(s, me.id))}</div></div></div>${
     tags.length ? `<div class="me-tags">${tags.join('')}</div>` : ''
   }`;
   let acts = '';
   let state = '';
+  const tradeOk = !E.tradeError(s, A.me);
   const tools = (tradeOk) =>
     `<div class="btn-row tools"><button class="btn secondary" data-a="manage">Můj majetek</button>${
       tradeOk !== undefined ? `<button class="btn secondary" data-a="trade" ${tradeOk ? '' : 'disabled'}>Obchod</button>` : ''
@@ -1111,6 +1202,11 @@ function drawMe() {
         .join(', ')}<small>Sežeň peníze prodejem tréninků (za polovinu) nebo prodejem majetku bance (za plnou cenu) – dluh se zaplatí automaticky.</small></div>
         ${liq < total ? `<p class="warn-text">Ani prodejem všeho nezískáš dost (max. ${E.fmt(liq)}).</p>` : ''}
         <button class="btn big" data-a="manage">Sehnat peníze</button>
+        ${
+          s.trade && s.trade.from === A.me
+            ? `<p class="status">Čekáš na odpověď na nabídku → ${nameHtml(E.getP(s, s.trade.to))}.</p><button class="btn secondary" data-a="cancelTrade">Zrušit nabídku</button>`
+            : `<button class="btn secondary" data-a="trade" ${tradeOk ? '' : 'disabled'}>Nabídnout obchod</button>`
+        }
         <button class="btn danger" data-a="bankrupt">Vyhlásit bankrot</button>`;
     } else {
       const who = [...new Set(s.debts.map((d) => d.d))].map((id) => nameHtml(E.getP(s, id))).join(', ');
@@ -1119,10 +1215,16 @@ function drawMe() {
   } else if (s.trade && s.trade.to === A.me) {
     state = 'alert';
     acts = `<div class="alert">${nameHtml(E.getP(s, s.trade.from))} ti nabízí obchod.</div><button class="btn big" data-a="showTrade">Zobrazit nabídku</button>`;
+  } else if (s.trade && s.trade.from === A.me && !myTurn) {
+    acts = `<div class="waiting-offer"><div class="wo-head"><span class="spinner" aria-hidden="true"></span><span>Čekáš, až ${nameHtml(
+      E.getP(s, s.trade.to)
+    )} odpoví na protinávrh</span></div>${offerMini(s.trade)}</div><button class="btn secondary" data-a="cancelTrade">Stáhnout protinávrh</button>`;
   } else if (myTurn) {
     state = 'turn';
     if (s.trade) {
-      acts = `<p class="status">Čekáš na odpověď na nabídku obchodu → ${nameHtml(E.getP(s, s.trade.to))}.</p><button class="btn secondary" data-a="cancelTrade">Zrušit nabídku</button>`;
+      acts = `<div class="waiting-offer"><div class="wo-head"><span class="spinner" aria-hidden="true"></span><span>Čekáš, až ${nameHtml(
+        E.getP(s, s.trade.to)
+      )} odpoví na nabídku</span></div>${offerMini(s.trade)}</div><button class="btn secondary" data-a="cancelTrade">Zrušit nabídku</button>`;
     } else if (s.stage === 'roll' && me.jail) {
       acts = `<div class="alert">Máš distanc. Zruší ho <b>šestka</b> nebo propustka. Po šestce házíš znovu.</div>
         <button class="btn big" data-a="roll" data-primary>Zkusit hodit šestku ${KBD}</button>
@@ -1136,9 +1238,9 @@ function drawMe() {
         <div class="btn-row"><button class="btn buy" data-a="buy" ${lack ? 'disabled' : ''}>Koupit za ${E.fmt(b.price)}</button><button class="btn secondary" data-a="skip">Nekupovat</button></div>
         ${
           lack
-            ? '<p class="hint warn-text">Nemáš dost peněz – můžeš něco prodat bance v „Můj majetek“.</p>'
-            : `<p class="hint">Po koupi ti zůstane <b>${E.fmt(me.money - b.price)}</b>.</p>`
-        }${tools()}`;
+            ? `<p class="hint warn-text">Chybí ti ${E.fmt(b.price - me.money)}. Sežeň je obchodem s ostatními nebo prodejem bance v „Můj majetek“.</p>`
+            : `<p class="hint">Po koupi ti zůstane <b>${E.fmt(me.money - b.price)}</b>. Před koupí můžeš i obchodovat.</p>`
+        }${tools(tradeOk)}`;
     } else {
       acts = `${trainingOffer(s)}<button class="btn big" data-a="endTurn" data-primary>Ukončit tah → ${KBD}</button>${tools(true)}`;
     }
@@ -1149,7 +1251,7 @@ function drawMe() {
     me.skip > 0 && s.phase === 'playing' ? `<div class="note small">${esc(SKIP_NAME)} – příští tah vynecháš. Do té doby dostáváš za koně jen základní poplatek.</div>` : '';
   el.className = `panel me-panel ${state}`;
   el.style.setProperty('--pc', me.color);
-  el.innerHTML = head + hostNote + skipNote + `<div class="actions">${acts}</div>`;
+  el.innerHTML = head + hostNote + skipNote + tradeResultLine(s) + `<div class="actions">${acts}</div>`;
 }
 
 // malá „karta koně“ – nabídka koupě, tréninky
@@ -1233,7 +1335,9 @@ function drawPlayers() {
   const hostId = A.meta ? A.meta.hostUid : s.hostId;
   const amHost = hostId === A.me && !!E.getP(s, A.me);
   $('#players').innerHTML =
-    `<div class="ph"><h3>Hráči</h3><span class="ph-meta">${E.activeP(s).length} ve hře</span></div>` +
+    `<div class="ph"><h3>Hráči</h3><span class="ph-meta">${E.activeP(s).length} ve hře</span>${
+      amHost && s.phase === 'playing' ? `<button class="btn link small host-end" data-a="hostEndMenu">${icon('flag')} Ukončit hru</button>` : ''
+    }</div>` +
     s.players
       .map((p) => {
         const on = !!A.pres[p.id];
@@ -1246,6 +1350,7 @@ function drawPlayers() {
         if (p.jail) st.push('<span class="tag red">distanc</span>');
         if (p.skip > 0) st.push('<span class="tag">vynechá</span>');
         if (p.passes.length) st.push(`<span class="tag gold">propustka ×${p.passes.length}</span>`);
+        if (s.trade && (s.trade.from === p.id || s.trade.to === p.id)) st.push('<span class="tag blue">obchod</span>');
         return `<div class="pl ${p.id === cur ? 'cur' : ''} ${p.bankrupt ? 'out' : ''} ${p.id === A.me ? 'me' : ''}" data-a="player" data-id="${p.id}" style="--pc:${p.color}">
           <span class="tok md ${p.jail ? 'jailed' : ''}" style="--pc:${p.color}">${horse()}<i class="online ${on ? 'on' : ''}" title="${on ? 'online' : 'offline'}"></i></span>
           <div class="pl-main">
@@ -1269,9 +1374,13 @@ function logType(m) {
   if (/^Na tahu je /.test(m)) return 'turn';
   if (DECK_LOG.test(m)) return 'card';
   if (/^Bankrot|to vzdává|vyřazuje ze hry/.test(m)) return 'bad';
-  if (/Vítěz|Konec hry|pořádá Velkou cenu/.test(m)) return 'win';
+  if (/Vítěz|Konec hry|pořádá Velkou cenu|cílového jmění/.test(m)) return 'win';
   if (/^Hra začíná|^Nová hra/.test(m)) return 'win';
-  if (/kupuje|uzavírají obchod/.test(m)) return 'buy';
+  if (/přijímá obchod/.test(m)) return 'deal';
+  if (/odmítá obchod|ruší nabídku/.test(m)) return 'nodeal';
+  if (/nabízí obchod|posílá protinávrh/.test(m)) return 'offer';
+  if (/nestihl\(a\) tah|Hostitel ukončí|Hostitel ukončil|Hostitel zrušil|Vypršel čas/.test(m)) return 'time';
+  if (/kupuje/.test(m)) return 'buy';
   if (/nemá na zaplacení|platí|splácí/.test(m)) return 'pay';
   if (/dostává|prodává/.test(m)) return 'gain';
   if (/distanc/i.test(m)) return 'jail';
@@ -1341,6 +1450,7 @@ function renderModal(force = false) {
   else if (m.type === 'player') html = playerModal(m.id);
   else if (m.type === 'over') html = overModal();
   else if (m.type === 'rules') html = rulesModal();
+  else if (m.type === 'hostEnd') html = hostEndModal();
   if (!html) {
     if (A.modal) A.modal = null;
     root.innerHTML = '';
@@ -1435,6 +1545,11 @@ function sqModal(i) {
     if (o && o.id === A.me && s.phase === 'playing') {
       const ctxErr = E.manageError(s, A.me, 'raise');
       h += `<div class="btn-row">${manageButtons(i)}</div>${ctxErr ? `<p class="muted small">${esc(ctxErr)}</p>` : hintFor(i)}`;
+    } else if (o && !o.bankrupt && s.phase === 'playing' && E.getP(s, A.me)) {
+      const tErr = E.tradeError(s, A.me) || (E.tradeBlocked(s, i) ? 'Ve stáji jsou tréninky – nejde ji rozdělit.' : null);
+      h += `<div class="btn-row"><button class="btn secondary" data-a="tradeFor" data-i="${i}" ${tErr ? `disabled title="${esc(tErr)}"` : ''}>Nabídnout obchod o ${esc(
+        b.name
+      )}</button></div>${tErr ? `<p class="muted small">${esc(tErr)}</p>` : ''}`;
     }
   }
   return h;
@@ -1484,6 +1599,50 @@ function manageModal() {
 }
 
 const emptyItems = () => ({ sq: [], money: 0, passes: 0 });
+const itemsEmpty = (it) => !it.sq.length && !it.money && !it.passes;
+const itemsValue = (it) => it.sq.reduce((x, i) => x + BOARD[i].price, 0) + (it.money || 0);
+const tileSub = (i) => (BOARD[i].type === 'horse' ? STABLES[BOARD[i].stable].name.replace(/^Stáj /, '') : BOARD[i].type === 'jockey' ? 'žokej' : 'služba');
+
+// dlaždice majetku v obchodu (pick = dá se vybírat kliknutím)
+function tileHtml(s, i, opts = {}) {
+  const lv = s.level[i];
+  const attrs = opts.pick
+    ? `data-a="tpick" data-t="${opts.side}" data-i="${i}" aria-pressed="${!!opts.on}" ${opts.dis ? `disabled title="${esc(opts.dis)}"` : ''}`
+    : `data-a="sq" data-i="${i}"`;
+  return `<button type="button" class="tile ${opts.on ? 'on' : ''}" style="--sc:${sqColor(i)}" ${attrs}><span class="tile-band">${
+    lv === 5 ? '★' : lv ? `${lv}×` : typeMark(BOARD[i])
+  }</span><span class="tile-txt"><b>${esc(BOARD[i].name)}</b><small>${esc(tileSub(i))}</small></span><span class="tile-price">${E.fmtN(BOARD[i].price)}</span>${
+    opts.pick ? '<span class="tile-check" aria-hidden="true">✓</span>' : ''
+  }</button>`;
+}
+
+// co obchod znamená: hodnota podle cen a kdo získá celou stáj
+function tradeFacts(s, from, to, give, want, viewer) {
+  const owner = s.owner.slice();
+  for (const i of give.sq) owner[i] = to;
+  for (const i of want.sq) owner[i] = from;
+  const touched = new Set([...give.sq, ...want.sq].filter((i) => BOARD[i].type === 'horse').map((i) => BOARD[i].stable));
+  const lines = [];
+  for (const st of touched) {
+    const sq = E.STABLE_SQ[st];
+    for (const pid of [from, to]) {
+      if (sq.every((j) => owner[j] === pid) && !sq.every((j) => s.owner[j] === pid)) {
+        const who = pid === viewer ? '<b>Získáš</b>' : `${nameHtml(E.getP(s, pid))} <b>získá</b>`;
+        lines.push(`<li class="tf-stable" style="--sc:${STABLES[st].color}">${who} celou stáj ${esc(STABLES[st].name)}</li>`);
+      }
+    }
+  }
+  const out = viewer === from ? itemsValue(give) : itemsValue(want);
+  const inn = viewer === from ? itemsValue(want) : itemsValue(give);
+  const diff = inn - out;
+  const bal =
+    out || inn
+      ? `<div class="tf-val"><span>Dáváš <b>${E.fmt(out)}</b></span><span>Dostaneš <b>${E.fmt(inn)}</b></span><span class="tf-diff ${
+          diff > 0 ? 'plus' : diff < 0 ? 'minus' : ''
+        }">${diff > 0 ? `+${E.fmtN(diff)}` : diff < 0 ? E.fmtN(diff) : '±0'} <small>podle cen</small></span></div>`
+      : '';
+  return bal + (lines.length ? `<ul class="tf-list">${lines.join('')}</ul>` : '');
+}
 
 function tradeModal(m) {
   const s = A.s;
@@ -1492,64 +1651,181 @@ function tradeModal(m) {
   if (!m.to) {
     const others = E.activeP(s).filter((p) => p.id !== A.me);
     return `<h2>Obchod</h2><p>S kým chceš obchodovat?</p><div class="pick-list">${others
-      .map(
-        (p) =>
-          `<button class="pick" data-a="tradeTo" data-id="${p.id}"><span class="tok md" style="--pc:${p.color}">${horse()}</span><span class="pname">${esc(p.name)}</span><span class="muted">${E.fmt(
-            p.money
-          )}</span></button>`
-      )
+      .map((p) => {
+        const n = s.owner.filter((o) => o === p.id).length;
+        return `<button class="pick" data-a="tradeTo" data-id="${p.id}" style="--pc:${p.color}"><span class="tok md" style="--pc:${p.color}">${horse()}</span><span class="pname">${esc(
+          p.name
+        )}<small>${n} ${plural(n, 'položka', 'položky', 'položek')} majetku</small></span><span class="muted">${E.fmt(p.money)}</span><span class="pick-go">›</span></button>`;
+      })
       .join('')}</div>`;
   }
   const other = E.getP(s, m.to);
   if (!other) return '';
+  const myDebt = E.debtOf(s, A.me);
   const col = (p, side) => {
     const items = BOARD.map((_, i) => i).filter((i) => s.owner[i] === p.id);
     const sel = m[side];
-    return `<div class="tcol ${side}"><h4>${side === 'give' ? 'Dávám' : `Chci od ${nameHtml(p)}`}</h4>
-      ${
-        items.length
-          ? items
-              .map((i) => {
-                const blocked = E.tradeBlocked(s, i);
-                return `<label class="titem ${blocked ? 'dis' : ''}"><input type="checkbox" data-t="${side}" data-i="${i}" ${sel.sq.includes(i) ? 'checked' : ''} ${
-                  blocked ? 'disabled' : ''
-                }>${chipHtml(s, i)} <span>${esc(BOARD[i].name)}</span>${s.mortgaged[i] ? ' <small>(zástava)</small>' : ''}${blocked ? ' <small>(tréninky)</small>' : ''}</label>`;
-              })
-              .join('')
-          : '<p class="muted small">Žádný majetek</p>'
-      }
-      <label class="lbl">Peníze (max. ${E.fmtN(p.money)})</label><input type="number" inputmode="numeric" min="0" step="100" max="${p.money}" data-t="${side}" data-f="money" value="${
-      sel.money || ''
-    }" placeholder="0">
-      ${
-        p.passes.length
-          ? `<label class="lbl">Propustky (max. ${p.passes.length})</label><input type="number" min="0" max="${p.passes.length}" data-t="${side}" data-f="passes" value="${
-              sel.passes || ''
-            }" placeholder="0">`
-          : ''
-      }
-    </div>`;
+    const tiles = items.length
+      ? `<div class="tiles">${items
+          .map((i) => tileHtml(s, i, { pick: true, side, on: sel.sq.includes(i), dis: E.tradeBlocked(s, i) ? 'Ve stáji jsou tréninky – nejdřív je prodej.' : '' }))
+          .join('')}</div>`
+      : '<p class="muted small">Žádný majetek</p>';
+    const lockMoney = side === 'give' && myDebt > 0;
+    const quick = [500, 1000, 5000].map((v) => `<button type="button" class="qbtn" data-a="tmoney" data-t="${side}" data-v="${v}">+${E.fmtN(v)}</button>`).join('');
+    const money = lockMoney
+      ? '<p class="muted small">Dokud dlužíš, peníze nabízet nemůžeš.</p>'
+      : `<div class="tmoney"><label class="lbl">Peníze <small>(má ${E.fmt(p.money)})</small></label><div class="tm-row"><input type="number" inputmode="numeric" min="0" step="100" max="${
+          p.money
+        }" data-t="${side}" data-f="money" value="${sel.money || ''}" placeholder="0"><span>Kč</span></div><div class="tm-quick">${quick}${
+          sel.money ? `<button type="button" class="qbtn clr" data-a="tmoney" data-t="${side}" data-v="0">✕</button>` : ''
+        }</div></div>`;
+    const passes = p.passes.length
+      ? `<label class="lbl">Propustky (má ${p.passes.length})</label><input type="number" min="0" max="${p.passes.length}" data-t="${side}" data-f="passes" value="${
+          sel.passes || ''
+        }" placeholder="0">`
+      : '';
+    const head =
+      side === 'give'
+        ? `<div class="th"><span class="tok sm" style="--pc:${me.color}">${horse()}</span><div><small>Ty dáváš</small><b>${esc(me.name)}</b></div></div>`
+        : `<div class="th"><span class="tok sm" style="--pc:${p.color}">${horse()}</span><div><small>Dostaneš od</small><b>${esc(p.name)}</b></div></div>`;
+    return `<div class="tcol ${side}">${head}${tiles}${money}${passes}</div>`;
   };
-  return `<h2>Obchod s ${nameHtml(other)}</h2><div class="tgrid">${col(me, 'give')}${col(other, 'want')}</div>
-    <p class="muted small">Cenu si dohodnete mezi sebou. Stáj s tréninky nejde rozdělit, takže její koně obchodovat nelze.</p>
-    <button class="btn big" data-a="tradeSend">Odeslat nabídku</button>`;
+  return `<h2>${m.counter ? 'Protinávrh pro' : 'Obchod s'} ${nameHtml(other)}</h2>
+    <p class="muted small t-help">${
+      m.counter
+        ? 'Uprav nabídku – přidej nebo odeber koně a peníze – a pošli ji zpět.'
+        : 'Klepni na koně, žokeje nebo služby, které chceš vyměnit, a případně přidej peníze. Druhý hráč nabídku přijme, odmítne, nebo pošle protinávrh.'
+    }</p>
+    <div class="tgrid tbuild">${col(me, 'give')}<div class="tswap" aria-hidden="true">⇄</div>${col(other, 'want')}</div>
+    <div id="tsum" class="tsum">${tradeSumHtml(m)}</div>
+    <div class="btn-row"><button class="btn big" id="tsend" data-a="tradeSend" ${itemsEmpty(m.give) && itemsEmpty(m.want) ? 'disabled' : ''}>${
+      m.counter ? 'Poslat protinávrh' : 'Odeslat nabídku'
+    } → ${esc(other.name)}</button>${
+      m.counter ? '<button class="btn secondary" data-a="showTrade">Zpět na nabídku</button>' : '<button class="btn secondary" data-a="tradeBack">Jiný hráč</button>'
+    }</div>`;
+}
+
+function tradeSumHtml(m) {
+  const s = A.s;
+  if (itemsEmpty(m.give) && itemsEmpty(m.want)) return '<p class="muted small">Zatím nic nevybráno.</p>';
+  const me = E.getP(s, A.me);
+  const other = E.getP(s, m.to);
+  const warn = [];
+  if (m.give.money > me.money) warn.push(`Nemáš ${E.fmt(m.give.money)}.`);
+  if (other && m.want.money > other.money) warn.push(`${esc(other.name)} nemá ${E.fmt(m.want.money)}.`);
+  return `<div class="tsum-row"><span class="ts-k minus">Dáš</span><span>${itemsInline(m.give)}</span></div><div class="tsum-row"><span class="ts-k plus">Dostaneš</span><span>${itemsInline(
+    m.want
+  )}</span></div>${tradeFacts(s, A.me, m.to, m.give, m.want, A.me)}${warn.length ? `<p class="warn-text small">${warn.join(' ')}</p>` : ''}`;
+}
+
+function refreshTradeSum() {
+  const m = A.modal;
+  if (!m || m.type !== 'trade' || !m.to) return;
+  const el = $('#tsum');
+  if (el) el.innerHTML = tradeSumHtml(m);
+  const b = $('#tsend');
+  if (b) b.disabled = itemsEmpty(m.give) && itemsEmpty(m.want);
+}
+
+function itemsInline(it) {
+  const parts = it.sq.map((i) => `<span class="ti-chip" style="--sc:${sqColor(i)}">${esc(BOARD[i].name)}</span>`);
+  if (it.money) parts.push(`<b>${E.fmt(it.money)}</b>`);
+  if (it.passes) parts.push(`propustka ×${it.passes}`);
+  return parts.length ? parts.join(' ') : '<span class="muted">nic</span>';
 }
 
 function itemsList(it) {
   const s = A.s;
-  const parts = it.sq.map((i) => `<li>${chipHtml(s, i)} ${esc(BOARD[i].name)}${s.mortgaged[i] ? ' <small>(v zástavě)</small>' : ''}</li>`);
-  if (it.money) parts.push(`<li>Peníze <b>${E.fmt(it.money)}</b></li>`);
-  if (it.passes) parts.push(`<li>Propustka ×${it.passes}</li>`);
-  return parts.length ? `<ul class="tlist">${parts.join('')}</ul>` : '<p class="muted">nic</p>';
+  const tiles = it.sq.map((i) => tileHtml(s, i));
+  if (it.money) tiles.push(`<div class="tile money"><span class="tile-band">Kč</span><span class="tile-txt"><b>${E.fmt(it.money)}</b><small>peníze</small></span></div>`);
+  if (it.passes) tiles.push(`<div class="tile pass"><span class="tile-band">P</span><span class="tile-txt"><b>Propustka ×${it.passes}</b><small>ruší distanc</small></span></div>`);
+  return tiles.length ? `<div class="tiles">${tiles.join('')}</div>` : '<p class="muted">nic</p>';
+}
+
+// malý přehled nabídky (pro toho, kdo čeká na odpověď)
+function offerMini(t, a = 'Dáváš', b = 'Chceš') {
+  return `<div class="offer-mini"><div><small>${a}</small>${itemsInline(t.give)}</div><div><small>${b}</small>${itemsInline(t.want)}</div></div>`;
 }
 
 function incomingModal() {
   const s = A.s;
   const t = s.trade;
   if (!t || t.to !== A.me) return '';
-  return `<h2>Nabídka obchodu</h2><p>${nameHtml(E.getP(s, t.from))} ti nabízí výměnu:</p>
-    <div class="tgrid swap"><div class="tcol give"><h4>Dostaneš</h4>${itemsList(t.give)}</div><div class="tcol want"><h4>Dáš</h4>${itemsList(t.want)}</div></div>
-    <div class="btn-row"><button class="btn ok" data-a="acceptTrade">Přijmout</button><button class="btn danger" data-a="rejectTrade">Odmítnout</button></div>`;
+  const from = E.getP(s, t.from);
+  const debt = s.debts.some((d) => d.d === t.from) ? `<p class="note small">${esc(from.name)} dluží a shání peníze.</p>` : '';
+  return `<div class="offer-head" style="--pc:${from.color}"><span class="tok xl" style="--pc:${from.color}">${horse()}</span><div><small>${t.counter ? 'Protinávrh' : 'Nabídka obchodu'}</small><h2>${esc(from.name)} ${
+    t.counter ? 'ti posílá protinávrh' : 'ti nabízí výměnu'
+  }</h2></div></div>${debt}
+    <div class="tgrid swap"><div class="tcol get"><h4><span class="sign plus">+</span> Dostaneš</h4>${itemsList(t.give)}</div><div class="tswap" aria-hidden="true">⇄</div><div class="tcol pay"><h4><span class="sign minus">−</span> Dáš</h4>${itemsList(
+    t.want
+  )}</div></div>
+    <div class="tsum">${tradeFacts(s, t.from, t.to, t.give, t.want, A.me)}</div>
+    <div class="btn-row decide"><button class="btn ok big" data-a="acceptTrade">✔ Přijmout</button><button class="btn counter big" data-a="counterTrade">⇄ Protinávrh</button><button class="btn danger big" data-a="rejectTrade">✖ Odmítnout</button></div>
+    <p class="muted small center">Protinávrh = upravíš nabídku a pošleš ji zpět – ${esc(from.name)} ji pak přijme, nebo odmítne.</p>`;
+}
+
+// ---------- výsledek obchodu ----------
+const verb = (r) => ({ ok: 'přijal(a)', no: 'odmítl(a)', cancel: 'stáhl(a)' })[r];
+
+// řádek v panelu hráče: jak dopadla moje poslední nabídka
+function tradeResultLine(s) {
+  const t = s.tradeLast;
+  if (!t || s.trade || t.from !== A.me || (t.r !== 'ok' && t.r !== 'no')) return '';
+  const to = E.getP(s, t.to);
+  return `<div class="tres-line ${t.r}"><span class="tres-ic">${t.r === 'ok' ? '✔' : '✖'}</span><span>${nameHtml(to)} ${
+    t.r === 'ok' ? 'přijal(a) tvou nabídku obchodu' : 'odmítl(a) tvou nabídku obchodu'
+  }</span></div>`;
+}
+
+function showTradeResult(t) {
+  const s = A.s;
+  const from = E.getP(s, t.from);
+  const to = E.getP(s, t.to);
+  if (!from || !to) return;
+  if (t.r === 'cancel') {
+    if (t.to === A.me) toast(`${from.name} nabídku obchodu stáhl(a).`);
+    return;
+  }
+  if (t.r === 'counter') {
+    // původní navrhovatel dostane protinávrh jako novou nabídku (otevře se sama)
+    if (t.from === A.me) return toast(`${to.name} poslal(a) protinávrh.`);
+    if (t.to === A.me) return;
+    const board = $('#board');
+    if (!board) return;
+    const b = document.createElement('div');
+    b.className = 'banner deal counter';
+    b.innerHTML = `<div class="banner-in"><span class="deal-ic">⇄</span><div><small>Protinávrh</small><b>${esc(to.name)} odpovídá protinávrhem ${esc(from.name)}</b></div></div>`;
+    board.appendChild(b);
+    setTimeout(() => b.remove(), 2600);
+    return;
+  }
+  sfx(t.r === 'ok' ? 'deal' : 'error');
+  if (t.from === A.me) {
+    // velké oznámení pro toho, kdo nabídku poslal
+    const root = $('#confirm-root');
+    if (root.innerHTML) return;
+    root.innerHTML = `<div class="overlay top enter" data-a="tresClose"><div class="modal small tres ${t.r}" role="alertdialog" aria-modal="true"><div class="tres-big">${
+      t.r === 'ok' ? '✔' : '✖'
+    }</div><h2>${t.r === 'ok' ? 'Obchod přijat!' : 'Obchod odmítnut'}</h2><p>${nameHtml(to)} ${verb(t.r)} tvou nabídku.</p>${offerMini(
+      t,
+      t.r === 'ok' ? 'Dal(a) jsi' : 'Nabízel(a) jsi',
+      t.r === 'ok' ? 'Dostal(a) jsi' : 'Chtěl(a) jsi'
+    )}<div class="btn-row"><button class="btn ${t.r === 'ok' ? 'ok' : ''}" data-a="tresClose">OK</button></div></div></div>`;
+    clearTimeout(A.tresTimer);
+    A.tresTimer = setTimeout(() => root.querySelector('.tres') && (root.innerHTML = ''), 7000);
+    return;
+  }
+  if (t.to === A.me) return toast(t.r === 'ok' ? 'Obchod uzavřen.' : 'Nabídku jsi odmítl(a).');
+  // ostatním banner přes plán
+  const board = $('#board');
+  if (!board) return;
+  const b = document.createElement('div');
+  b.className = `banner deal ${t.r}`;
+  b.innerHTML = `<div class="banner-in"><span class="deal-ic">${t.r === 'ok' ? '✔' : '✖'}</span><div><small>Obchod ${t.r === 'ok' ? 'uzavřen' : 'odmítnut'}</small><b>${esc(
+    to.name
+  )} ${verb(t.r)} nabídku od ${esc(from.name)}</b></div></div>`;
+  board.appendChild(b);
+  setTimeout(() => b.remove(), 2600);
 }
 
 function playerModal(id) {
@@ -1579,7 +1855,40 @@ function playerModal(id) {
         )
         .join('') || '<p class="empty-state">Nic nevlastní.</p>'
     }</div>
+    ${
+      id !== A.me && amPlayer && !p.bankrupt && s.phase === 'playing'
+        ? `<div class="btn-row"><button class="btn" data-a="tradeWith" data-id="${id}" ${E.tradeError(s, A.me) ? `disabled title="${esc(E.tradeError(s, A.me))}"` : ''}>Nabídnout obchod</button></div>`
+        : ''
+    }
     ${canKick ? `<button class="btn danger" data-a="kick" data-id="${id}">${id === A.me ? 'Vzdát hru' : host ? 'Vyhodit ze hry' : 'Vyřadit ze hry'}</button>` : ''}`;
+}
+
+// výsledková tabulka na konci hry: pořadí, hotovost, majetek, jmění a přehled stájí
+function leaderboardHtml(s, r) {
+  if (!r.length) return '';
+  const rows = r
+    .map((x, k) => {
+      const p = E.getP(s, x.id);
+      if (!p) return '';
+      const own = BOARD.map((_, i) => i).filter((i) => s.owner[i] === p.id);
+      const horses = own.filter((i) => BOARD[i].type === 'horse').length;
+      const stables = STABLES.filter((_, st) => E.ownsStable(s, p.id, st)).length;
+      const gp = own.filter((i) => s.level[i] === 5).length;
+      const assets = p.bankrupt ? 0 : x.worth - p.money;
+      const medal = ['🥇', '🥈', '🥉'][k] || `${k + 1}.`;
+      return `<tr class="${p.id === A.me ? 'me' : ''} ${p.bankrupt ? 'out' : ''} ${k === 0 ? 'first' : ''}" style="--pc:${p.color}">
+        <td class="lb-rank">${medal}</td>
+        <td class="lb-name"><span class="tok xs" style="--pc:${p.color}">${horse()}</span><span>${esc(p.name)}${p.id === A.me ? ' <small>(ty)</small>' : ''}</span></td>
+        <td class="num">${p.bankrupt ? '–' : E.fmtN(p.money)}</td>
+        <td class="num">${p.bankrupt ? '–' : E.fmtN(assets)}</td>
+        <td class="num lb-worth">${p.bankrupt ? '<span class="bk">bankrot</span>' : E.fmtN(x.worth)}</td>
+        <td class="lb-own">${p.bankrupt ? '' : `${horses} ${plural(horses, 'kůň', 'koně', 'koní')}${stables ? ` · ${stables} ${plural(stables, 'stáj', 'stáje', 'stájí')}` : ''}${gp ? ` · ${gp}★` : ''}`}${
+          p.bankrupt ? '' : assetsHtml(s, p.id)
+        }</td>
+      </tr>`;
+    })
+    .join('');
+  return `<div class="leaderboard"><h3>Výsledková tabulka</h3><div class="lb-scroll"><table><thead><tr><th>#</th><th>Hráč</th><th class="num">Hotovost</th><th class="num">Majetek</th><th class="num">Jmění</th><th>Stáje</th></tr></thead><tbody>${rows}</tbody></table></div><p class="muted small">Jmění = hotovost + cena koní, žokejů, služeb a tréninků. Odehraná kola: ${s.round}.</p></div>`;
 }
 
 function overModal() {
@@ -1596,22 +1905,35 @@ function overModal() {
       }</small><div class="step">${k + 1}.</div></div>`;
     })
     .join('');
-  const rest = r
-    .slice(3)
-    .map((x, k) => {
-      const p = P(x);
-      return `<li><span>${k + 4}.</span> ${nameHtml(p)} <b>${p && p.bankrupt ? 'bankrot' : E.fmt(x.worth)}</b></li>`;
-    })
-    .join('');
-  return `<div class="over-head">${emblem('sm')}<h2>Konec hry</h2>${w ? `<p>Vítězem je <b>${esc(w.name)}</b>${w.id === A.me ? ' – gratulujeme!' : ''}</p>` : ''}</div>
-    <div class="podium">${pod}</div>${rest ? `<ol class="rank">${rest}</ol>` : ''}
+  const board = leaderboardHtml(s, r);
+  const why =
+    { host: 'Hru ukončil hostitel – rozhodlo jmění.', goal: `Někdo dosáhl cílového jmění ${E.fmt(s.settings.goal || 0)}.`, limit: 'Vypršel limit hry – rozhodlo jmění.' }[s.endWhy] || '';
+  return `<div class="over-head">${emblem('sm')}<h2>Konec hry</h2>${why ? `<p class="muted small">${esc(why)}</p>` : ''}${
+    w ? `<p>Vítězem je <b>${esc(w.name)}</b>${w.id === A.me ? ' – gratulujeme!' : ''}</p>` : ''
+  }</div>
+    <div class="podium">${pod}</div>${board}
     <div class="btn-row">${E.getP(s, A.me) ? '<button class="btn" data-a="rematch">Nová hra se stejnými hráči</button>' : ''}<button class="btn secondary" data-a="leaveRoom">Zpět na úvod</button></div>`;
+}
+
+function hostEndModal() {
+  const s = A.s;
+  if (!s || s.phase !== 'playing' || !iAmHost()) return '';
+  return `<h2>Ukončit hru</h2><p>Vyhraje hráč s nejvyšším celkovým jměním (hotovost + majetek).</p>
+    ${
+      s.endAt
+        ? `<div class="note">Hra skončí za <b data-clock="end"></b>.</div><div class="btn-row"><button class="btn secondary" data-a="hostEnd" data-v="-1">Zrušit plánovaný konec</button></div>`
+        : ''
+    }
+    <div class="end-now"><button class="btn danger big" data-a="hostEnd" data-v="0">${icon('flag')} Ukončit hned</button></div>
+    <div class="lbl">nebo ukončit za</div>
+    <div class="end-grid">${SETTINGS_OPTIONS.endIn.map((m) => `<button class="btn secondary" data-a="hostEnd" data-v="${m}">${m} min</button>`).join('')}</div>
+    <p class="muted small">Všichni uvidí odpočet. Do té doby se normálně hraje.</p>`;
 }
 
 function rulesModal() {
   const st = (A.s && A.s.settings) || { startMoney: RULES.startMoney, startBonus: RULES.startBonus };
   const R = [
-    ['Cíl hry', 'Kupuj koně, skládej celé stáje a trénuj je. Vyhrává poslední hráč, který nezkrachuje – nebo při časovém či kolovém limitu ten s nejvyšším jměním.'],
+    ['Cíl hry', 'Kupuj koně, skládej celé stáje a trénuj je. Vyhrává poslední hráč, který nezkrachuje – nebo ten s nejvyšším jměním, když vyprší limit hry, někdo dosáhne cílového jmění nebo hru ukončí hostitel.'],
     ['Tah', 'Hoď kostkou a posuň se. Padne-li <b>šestka</b>, házíš znovu a hody se sčítají. <b>Dvě šestky</b> po sobě znamenají distanc.'],
     ['Koně a stáje', 'Volného koně, žokeje nebo službu můžeš koupit, když na ně stoupneš. Kdo stoupne na cizí, platí majiteli poplatek. Celá stáj bez tréninků = <b>dvojnásobný</b> poplatek.'],
     ['Tréninky', 'Když zastavíš na koni z <b>vlastní celé stáje</b>, můžeš koupit trénink (1–4) a nakonec <b>Velkou cenu</b>. Poplatky pak prudce rostou.'],
@@ -1628,11 +1950,12 @@ function rulesModal() {
     ['Peníze', `Na začátku ${E.fmt(st.startMoney)}, za průchod Startem ${E.fmt(
       st.startBonus
     )}. Bance prodáš majetek za plnou cenu, tréninky za polovinu. Když nemáš na placení, musíš prodávat – jinak bankrot.`],
-    ['Obchod', 'Na svém tahu můžeš ostatním nabídnout výměnu koní, peněz i propustek.'],
+    ['Obchod', 'Na svém tahu (i před koupí koně) můžeš ostatním nabídnout výměnu koní, peněz i propustek. Když nemáš na zaplacení, můžeš peníze sehnat i obchodem.'],
+    ['Čas na tah', 'Pokud hostitel nastavil čas na tah a ten vyprší, tah propadá. Během obchodu a splácení dluhu čas stojí.'],
   ];
   const keys = IS_TOUCH
     ? ''
-    : '<div class="keys"><span><kbd>mezerník</kbd> hodit / ukončit tah</span><span><kbd>M</kbd> zvuk</span><span><kbd>Esc</kbd> zavřít okno</span></div>';
+    : '<div class="keys"><span><kbd>mezerník</kbd> hodit / ukončit tah</span><span><kbd>M</kbd> zvuk</span><span><kbd>F</kbd> celá obrazovka</span><span><kbd>Esc</kbd> zavřít okno</span></div>';
   return `<h2>Jak se hraje</h2><div class="rules">${R.map(([t, d]) => `<div class="rule"><div><b>${t}</b><p>${d}</p></div></div>`).join(
     ''
   )}</div>${keys}`;
@@ -1722,14 +2045,61 @@ document.addEventListener('click', async (e) => {
     case 'tradeTo':
       A.modal.to = id;
       return renderModal(true);
-    case 'tradeSend': {
+    case 'tradeBack':
+      Object.assign(A.modal, { to: null, give: emptyItems(), want: emptyItems() });
+      return renderModal(true);
+    case 'tradeWith':
+      return openModal({ type: 'trade', to: id, give: emptyItems(), want: emptyItems() });
+    case 'tradeFor':
+      return openModal({ type: 'trade', to: A.s.owner[i], give: emptyItems(), want: { ...emptyItems(), sq: [i] } });
+    case 'tpick': {
+      const side = A.modal && A.modal[el.dataset.t];
+      if (!side) return;
+      side.sq = side.sq.includes(i) ? side.sq.filter((x) => x !== i) : [...side.sq, i];
+      return renderModal(true);
+    }
+    case 'tmoney': {
       const m = A.modal;
-      const err = await act({ t: 'trade', to: m.to, give: m.give, want: m.want });
+      const side = m && m[el.dataset.t];
+      if (!side) return;
+      const p = E.getP(A.s, el.dataset.t === 'give' ? A.me : m.to);
+      const v = Number(el.dataset.v);
+      side.money = v ? Math.min(p ? p.money : 0, (side.money || 0) + v) : 0;
+      return renderModal(true);
+    }
+    case 'fullscreen':
+      return toggleFullscreen();
+    case 'hostEndMenu':
+      return openModal({ type: 'hostEnd' });
+    case 'hostEnd': {
+      const v = Number(el.dataset.v);
+      if (v === 0 && !(await confirmBox('Opravdu ukončit hru hned? Vyhraje hráč s nejvyšším jměním.', 'Ukončit hru', true))) return;
+      const err = await act({ t: 'hostEnd', min: v });
       if (!err) {
         closeModal();
-        toast('Nabídka odeslána.');
+        renderModal();
       }
       return;
+    }
+    case 'tresClose':
+      if (e.target !== el && el.classList.contains('overlay')) return;
+      clearTimeout(A.tresTimer);
+      $('#confirm-root').innerHTML = '';
+      return;
+    case 'tradeSend': {
+      const m = A.modal;
+      const err = await act(m.counter ? { t: 'counterTrade', give: m.give, want: m.want } : { t: 'trade', to: m.to, give: m.give, want: m.want });
+      if (!err) {
+        closeModal();
+        toast(m.counter ? 'Protinávrh odeslán.' : 'Nabídka odeslána.');
+      }
+      return;
+    }
+    case 'counterTrade': {
+      const t = A.s.trade;
+      if (!t || t.to !== A.me) return;
+      const copy = (x) => ({ sq: [...x.sq], money: x.money, passes: x.passes });
+      return openModal({ type: 'trade', counter: true, to: t.from, give: copy(t.want), want: copy(t.give) });
     }
     case 'showTrade':
       A.hideTrade = 0;
@@ -1820,6 +2190,8 @@ document.addEventListener('change', (e) => {
       startBonus: Number($('[data-set="startBonus"]').value),
       limitType,
       limitValue,
+      turnTime: Number($('[data-set="turnTime"]').value),
+      goal: Number($('[data-set="goal"]').value),
     });
     el.blur();
     return;
@@ -1840,6 +2212,7 @@ function tradeInput(el) {
   } else if (el.dataset.f) {
     side[el.dataset.f] = Math.max(0, Math.floor(Number(el.value) || 0));
   }
+  refreshTradeSum();
 }
 
 const typing = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
@@ -1852,6 +2225,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'h-name') return createGame();
   if (e.key === 'Enter' && e.target.id === 'h-code') return $('[data-a="joinCode"]').click();
   if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((e.key === 'f' || e.key === 'F') && FS_OK) return toggleFullscreen();
   if (e.key === 'm' || e.key === 'M') {
     sound.toggle();
     refreshSoundButtons();
@@ -1866,6 +2240,15 @@ document.addEventListener('keydown', (e) => {
       b.click();
     }
   }
+});
+
+// najetí myší na hráče zvýrazní na plánu jeho majetek
+document.addEventListener('mouseover', (e) => {
+  const pl = e.target.closest && e.target.closest('#players .pl');
+  const pid = pl && !pl.classList.contains('out') ? pl.dataset.id : null;
+  if (pid === A.focusPid) return;
+  A.focusPid = pid;
+  focusOwner(pid);
 });
 
 // najetí myší na koně zvýrazní celou jeho stáj
