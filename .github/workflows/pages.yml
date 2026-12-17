@@ -46,6 +46,8 @@ jobs:
           cp -r index.html css js _site/
           rm -f _site/js/firebase-config.example.js
           printf 'export const firebaseConfig = %s;\n' "$FIREBASE_CONFIG" > _site/js/firebase-config.js
+          # verze k odkazům na soubory, ať prohlížeč po nasazení nevezme starý soubor z mezipaměti
+          node tools/verze-souboru.mjs _site "${GITHUB_SHA::8}"
 
       - uses: actions/configure-pages@v6
 

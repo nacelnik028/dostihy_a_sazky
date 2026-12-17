@@ -5,12 +5,20 @@
         ".write": "auth != null && !newData.exists() && (!data.child('meta').exists() || (data.child('active').isNumber() && data.child('active').val() < now - 86400000) || (!data.child('active').exists() && data.child('meta/created').val() < now - 86400000))",
         "meta": {
           ".read": "auth != null",
-          ".write": "auth != null && $room.matches(/^[A-Z0-9]{5}$/) && newData.exists() && newData.child('hostUid').val() === auth.uid && (!data.exists() || (newData.child('created').val() === data.child('created').val() && !root.child('presence').child($room).child(data.child('hostUid').val()).exists() && root.child('rooms').child($room).child('members').child(auth.uid).exists()))",
-          ".validate": "newData.hasChildren(['hostUid', 'created']) && newData.child('created').isNumber()"
+          ".write": "auth != null && $room.matches(/^[A-Z0-9]{5}$/) && newData.exists() && newData.child('hostUid').val() === auth.uid && (!data.exists() || (newData.child('created').val() === data.child('created').val() && (!root.child('presence').child($room).child(data.child('hostUid').val()).exists() || (root.child('rooms').child($room).child('beat').isNumber() && root.child('rooms').child($room).child('beat').val() < now - 120000)) && root.child('rooms').child($room).child('members').child(auth.uid).exists()))",
+          ".validate": "newData.hasChildren(['hostUid', 'created']) && newData.child('created').isNumber() && (data.exists() || newData.child('created').val() === now)",
+          "hostUid": { ".validate": "newData.isString()" },
+          "created": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
         },
         "active": {
           ".read": "auth != null",
           ".write": "auth != null && auth.uid === root.child('rooms').child($room).child('meta/hostUid').val()",
+          ".validate": "newData.val() === now"
+        },
+        "beat": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.parent().child('meta/hostUid').val() === auth.uid",
           ".validate": "newData.val() === now"
         },
         "members": {
@@ -26,7 +34,11 @@
           ".read": "auth != null && auth.uid === root.child('rooms').child($room).child('meta/hostUid').val()",
           "$aid": {
             ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid && root.child('rooms').child($room).child('meta').exists()) || (!newData.exists() && (data.child('uid').val() === auth.uid || auth.uid === root.child('rooms').child($room).child('meta/hostUid').val())))",
-            ".validate": "newData.hasChildren(['uid', 'a', 't']) && newData.child('a').isString() && newData.child('a').val().length < 3000"
+            ".validate": "newData.hasChildren(['uid', 'a', 't']) && newData.child('a').isString() && newData.child('a').val().length < 3000",
+            "uid": { ".validate": "newData.isString()" },
+            "a": { ".validate": "newData.isString()" },
+            "t": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
           }
         },
         "tchat": {

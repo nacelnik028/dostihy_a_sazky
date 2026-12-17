@@ -29,6 +29,7 @@ export const RULES = {
   cardServiceMult: 200, // násobek u karty „jdi k nejbližší službě“
   maxTeamPlayers: 16, // týmová hra: kolik lidí se vejde do obou týmů dohromady
   approveMs: 20000, // týmová hra: za jak dlouho se nákup schválí sám, když pokladník neodpoví
+  kickGraceMs: 120000, // jak dlouho musí být hráč offline, než ho ostatní smí vyřadit (hostitel může hned)
 };
 
 // Týmová hra: dva týmy, každý hraje jako jedna stáj (jedna figurka, jedna kasa).
@@ -65,6 +66,9 @@ export const SETTINGS_OPTIONS = {
   // rozsah vlastní hodnoty („Vlastní…“ v lobby): délka hry v minutách, čas na tah v sekundách
   customMinutes: { min: 5, max: 480 },
   customTurnTime: { min: 15, max: 1800 },
+  // nejvýš kolik kol může hráč strávit v distancu (0 = dokud nehodí šestku);
+  // po tolika neúspěšných pokusech distanc skončí a v dalším tahu se hází normálně
+  jailMax: [0, 1, 2, 3, 5],
   // hra skončí, jakmile někdo dosáhne tohoto jmění (0 = bez cíle)
   goal: [0, 100000, 150000, 200000, 300000],
   // za kolik minut může hostitel během hry ukončit hru

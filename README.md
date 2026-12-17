@@ -124,6 +124,13 @@ zapnout se dají znovu na záložce Actions.
   Kliknutím na kód se zkopíruje, tlačítko s okem ho ukáže nebo zase schová.
 - Hostitel může hráče **vyhodit** (křížek u jména v lobby i ve hře, nebo v detailu hráče).
   Vyhozený hráč se do té hry už nevrátí, ani do odvety. Během hry se jeho majetek vrátí bance.
+- Hostitel může hru **zamknout** – v lobby pod seznamem hráčů, během hry v hlavičce panelu
+  Hráči / Týmy (vedle „Ukončit hru“). Do zamčené hry se nepřipojí nikdo nový, ani do rozehrané
+  týmové hry, ani do odvety – a to ani vyhozený hráč, který by si v prohlížeči smazal data a vrátil
+  se jako „nový“. Jméno vyhozeného hráče hra navíc už nikomu nepovolí. Sledovat hru přes odkaz
+  jde dál (bez možnosti zasahovat).
+- Hráče, který je **offline**, můžou ostatní vyřadit až po **2 minutách** offline (krátký výpadek
+  nebo uspaný mobil tedy nevadí). Hostitel ho může vyhodit hned.
 - Hostitel v lobby nastaví startovní kapitál, odměnu za Start a délku hry a hru spustí.
 - Pořadí hráčů se při startu náhodně zamíchá.
 - Hra má **zvuky** (kostky, kopyta, peníze, karty, fanfáry). Vypínají se tlačítkem s reproduktorem nebo klávesou **M**.
@@ -163,7 +170,7 @@ hostitel může lidi přesouvat, týmy rozlosovat a přejmenovat.
 | Žokejové | 4 pole; poplatek 1 000 / 2 000 / 3 000 / 4 000 podle počtu vlastněných |
 | Služby | Veterinář a Kovář; poplatek hod × 80, majitel obou hod × 200 |
 | Karty | Finance a Náhoda (16 + 16), propustku rušící distanc si můžeš nechat |
-| Distanc | dostaneš ho, když na pole stoupneš, po dvou šestkách nebo kartou; končí **šestkou** nebo použitím propustky; po osvobozující šestce házíš znovu a táhneš podle nového hodu |
+| Distanc | dostaneš ho, když na pole stoupneš, po dvou šestkách nebo kartou; končí **šestkou** nebo použitím propustky; po osvobozující šestce házíš znovu a táhneš podle nového hodu; hostitel může v lobby nastavit, kolik kol v distancu nejvýš strávíš (pak distanc skončí sám) |
 | Podezření z dopingu | (roh naproti Distancu) příští tah vynecháš; do té doby bereš za koně jen základní poplatek, ne za tréninky |
 | Prodej bance | koně, žokeje a služby za **plnou cenu**, tréninky za **polovinu**; stáj s tréninky nejde rozdělit |
 | Obchod | na svém tahu můžeš nabídnout výměnu majetku, peněz a propustek za dohodnutou cenu |
@@ -188,15 +195,26 @@ Jména, ceny, poplatky i texty karet se mění v souboru [`js/config.js`](js/con
   od hostitele tak ostatním nepodstrčí do stránky vlastní kód.
 - Pořadí karet se nikde neukládá, karta se losuje až při tažení, takže nejde dopředu vykoukat.
 - Když hostitel vypadne (zavře prohlížeč, zhasne mobil), roli **automaticky převezme** jiný online hráč.
-  Pravidla to dovolí jen tehdy, když je původní hostitel opravdu offline.
+  Hostitelova stránka každých 20 s zapisuje „tep“ (`rooms/KÓD/beat`). Pravidla dovolí převzetí, jen
+  když je původní hostitel offline, **nebo mu 2 minuty nepřišel tep** – to je případ mobilu v pozadí,
+  který drží spojení, ale stránku má uspanou a tahy nezpracovává. Uspaná stránka navíc sama zruší
+  svou přítomnost (události `freeze` / `pagehide`), takže ostatní poznají, že tu nikdo není.
 - Hru, ve které se 24 hodin nic nestalo, smí smazat kdokoli, běžící hru nikdo. Hlídají to pravidla
   podle času serveru. Server sám nic nemaže (to by chtělo Cloud Functions), mažou prohlížeče hráčů:
   kdo otevře vypršelý odkaz, hru smaže. Prohlížeč si navíc pamatuje posledních 30 her, ve kterých byl,
   a při každém spuštění hry z nich vypršelé smaže. Seznam všech her si hráči přečíst nemůžou.
   Zbytek jednou denně uklidí GitHub Actions, viz [Automatický úklid starých her](#automatický-úklid-starých-her).
-- Offline hráče může kdokoli vyřadit, online hráče jen hostitel. Koho vyhodí hostitel, ten je
-  na seznamu vyhozených: hostitelův engine odmítne jeho připojení i všechny akce a nemůže převzít roli hostitele.
+- Offline hráče může vyřadit kterýkoli hráč ve hře (ne už zkrachovalý), ale až po 2 minutách offline;
+  online hráče jen hostitel. Koho vyhodí hostitel, ten je na seznamu vyhozených: hostitelův engine
+  odmítne jeho připojení i všechny akce a nemůže převzít roli hostitele.
+- Hráči jsou přihlášení anonymně, takže vyhozený hráč si může smazáním dat prohlížeče opatřit novou
+  identitu. Proto hra zakáže i jeho jméno a hostitel může hru **zamknout** – pak se nepřipojí nikdo nový.
+  Úplně spolehlivě by to šlo jen s opravdovými účty (např. přihlášení Googlem).
 - Firebase konfigurace (API klíč) není v repozitáři, viz [Zveřejnění na GitHub Pages](#zveřejnění-na-github-pages).
+- **Pojistka před pushem:** [`tools/pre-push`](tools/pre-push) odmítne push, který by na GitHub nahrál
+  `js/firebase-config.js`, klíč servisního účtu, Firebase API klíč (`AIza…`) nebo soukromý klíč
+  v jakémkoli commitu, a také interní větve `refs/agents/…` (i při `git push --mirror`).
+  V každém klonu repozitáře ji zapni jednou příkazem `cp tools/pre-push .git/hooks/pre-push`.
 
 **Co ochráněné není:** hostitel by teoreticky mohl podvádět přes vývojářské nástroje prohlížeče,
 protože jeho prohlížeč počítá hru. Pro hru s kamarády to obvykle nevadí. Úplnou ochranu by dal jen
@@ -220,3 +238,4 @@ vlastní server, například Firebase Cloud Functions. Ty ale vyžadují tarif B
 | `.github/workflows/pages.yml` | nasazení na GitHub Pages, konfiguraci doplní z tajemství `FIREBASE_CONFIG` |
 | `database.rules.json` | pravidla databáze (vložit do Firebase konzole) |
 | `.github/workflows/uklid.yml`, `tools/uklid-her.mjs` | denní úklid vypršelých her (klíč z tajemství `FIREBASE_SERVICE_ACCOUNT`) |
+| `tools/pre-push` | pojistka proti nahrání klíčů na GitHub (zkopírovat do `.git/hooks/`) |

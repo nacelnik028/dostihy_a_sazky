@@ -1,0 +1,46 @@
+#!/bin/sh
+# Pojistka proti nahrání tajných údajů na (veřejný) GitHub.
+# Odmítne push, když by se nahrály:
+#   - interní záložní body agentů (refs/agents/...), které obsahují js/firebase-config.js,
+#   - commit se souborem js/firebase-config.js nebo s klíčem servisního účtu,
+#   - commit, v jehož souborech je Firebase API klíč (AIza...) nebo soukromý klíč.
+# Obejít jde jen vědomě: git push --no-verify (nedělat).
+
+zero=0000000000000000000000000000000000000000
+fail=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$local_ref $remote_ref" in
+    *refs/agents/*)
+      echo "pre-push: STOP – $local_ref -> $remote_ref jsou interní záložní body, na GitHub nepatří." >&2
+      fail=1
+      continue
+      ;;
+  esac
+  # mazání větve na serveru nic nenahrává
+  [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_sha" = "$zero" ]; then
+    commits=$(git rev-list "$local_sha" --not --remotes)
+  else
+    commits=$(git rev-list "$remote_sha..$local_sha" 2>/dev/null || git rev-list "$local_sha" --not --remotes)
+  fi
+  for c in $commits; do
+    short=$(git rev-parse --short "$c")
+    bad=$(git ls-tree -r --name-only "$c" | grep -E '(^|/)firebase-config\.js$|adminsdk.*\.json$|service-account.*\.json$|uklid-her.*\.json$')
+    if [ -n "$bad" ]; then
+      echo "pre-push: STOP – commit $short obsahuje soubor s tajnými údaji: $bad" >&2
+      fail=1
+    fi
+    keys=$(git grep -I -l -E 'AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$c" -- . 2>/dev/null)
+    if [ -n "$keys" ]; then
+      echo "pre-push: STOP – v commitu $short je API klíč nebo soukromý klíč: $keys" >&2
+      fail=1
+    fi
+  done
+done
+
+if [ "$fail" != 0 ]; then
+  echo "pre-push: push zastaven, na GitHub se nic nenahrálo." >&2
+  exit 1
+fi
+exit 0

@@ -21,6 +21,30 @@ export const DUP = '__dup__';
 const REPLY_TIMEOUT = 15000;
 // za jak dlouho bez akce hra vyprší (stejné číslo 86400000 je v database.rules.json)
 export const ROOM_TTL = 24 * 60 * 60 * 1000;
+// Tep hostitele: hostitel každých BEAT_EVERY zapíše čas do rooms/KÓD/beat. Když je tep starší
+// než BEAT_STALE (stejné číslo 120000 je v database.rules.json), hostitel nejspíš neběží
+// (uspaný mobil drží spojení, ale stránka nic nezpracuje) a roli smí převzít jiný hráč,
+// i když ho databáze pořád vidí online. BEAT_STALE je s rezervou nad 1 minutou, protože
+// prohlížeč smí časovače v záložce na pozadí zpomalit na jeden běh za minutu.
+export const BEAT_EVERY = 20000;
+export const BEAT_STALE = 120000;
+
+// Uspání stránky (mobil v pozadí, uložení do mezipaměti při odchodu): přítomnost hned
+// zrušíme, ať ostatní ví, že tu nikdo není, a po probuzení ji zase obnovíme.
+function onSleep(sleep, wake) {
+  const hide = (e) => (e.type !== 'pagehide' || e.persisted) && sleep();
+  const show = (e) => (e.type !== 'pageshow' || e.persisted) && wake();
+  document.addEventListener('freeze', hide);
+  document.addEventListener('resume', show);
+  addEventListener('pagehide', hide);
+  addEventListener('pageshow', show);
+  return () => {
+    document.removeEventListener('freeze', hide);
+    document.removeEventListener('resume', show);
+    removeEventListener('pagehide', hide);
+    removeEventListener('pageshow', show);
+  };
+}
 
 // čas poslední akce ve hře (u her z doby před zavedením expirace jen čas založení)
 export function lastActivity(meta, active) {
@@ -104,6 +128,7 @@ async function firebaseBackend(config) {
         return false; // kód má běžící hra
       }
       await set(R(code, 'active'), serverTimestamp()).catch(() => {});
+      await set(R(code, 'beat'), serverTimestamp()).catch(() => {});
       await set(R(code, 'members'), { [uid]: true });
       await set(R(code, 'state'), { s: JSON.stringify(state), v: 1 });
       return true;
@@ -123,6 +148,7 @@ async function firebaseBackend(config) {
       );
       offs.push(onValue(R(code, 'meta'), (snap) => h.onMeta(snap.val())));
       offs.push(onValue(R(code, 'active'), (snap) => h.onActive(snap.val())));
+      offs.push(onValue(R(code, 'beat'), (snap) => h.onBeat && h.onBeat(snap.val()), () => {}));
       offs.push(onValue(ref(db, `presence/${code}`), (snap) => h.onPresence(snap.val() || {})));
       offs.push(
         onValue(R(code, `replies/${uid}`), (snap) => {
@@ -134,14 +160,28 @@ async function firebaseBackend(config) {
         })
       );
       const mine = ref(db, `presence/${code}/${uid}`);
+      let asleep = false;
+      const here = () =>
+        onDisconnect(mine)
+          .remove()
+          .then(() => !asleep && set(mine, true))
+          .catch(() => {});
       offs.push(
         onValue(ref(db, '.info/connected'), (snap) => {
-          if (snap.val() !== true) return;
-          onDisconnect(mine)
-            .remove()
-            .then(() => set(mine, true))
-            .catch(() => {});
+          if (snap.val() === true) here();
         })
+      );
+      offs.push(
+        onSleep(
+          () => {
+            asleep = true;
+            remove(mine).catch(() => {});
+          },
+          () => {
+            asleep = false;
+            here();
+          }
+        )
       );
       return () => {
         offs.forEach((f) => f());
@@ -251,13 +291,25 @@ async function firebaseBackend(config) {
       };
     },
 
+    // převzetí role hostitele; tep se zapíše zároveň, ať ji hned nepřebírá někdo další
     async claimHost(code, created) {
       try {
-        await set(R(code, 'meta'), { hostUid: uid, created });
+        await update(R(code), { meta: { hostUid: uid, created }, beat: serverTimestamp() });
         return true;
       } catch (e) {
-        return false;
+        // pravidla bez uzlu "beat" (ještě nenahraná): převzetí aspoň bez tepu
+        try {
+          await set(R(code, 'meta'), { hostUid: uid, created });
+          return true;
+        } catch {
+          return false;
+        }
       }
+    },
+
+    // tep hostitele (viz BEAT_EVERY)
+    beat(code) {
+      return set(R(code, 'beat'), serverTimestamp()).catch(() => {});
     },
 
     // z daných her smaže vypršelé; vrací kódy her, které už neexistují
@@ -348,6 +400,7 @@ function localBackend() {
       if (rd(K(c, 'meta'))) return false;
       wr(K(c, 'meta'), { hostUid: uid, created: Date.now() });
       wr(K(c, 'active'), Date.now());
+      wr(K(c, 'beat'), Date.now());
       wr(K(c, 'members'), { [uid]: true });
       wr(K(c, 'state'), { s: JSON.stringify(state), v: 1 });
       return true;
@@ -378,6 +431,7 @@ function localBackend() {
       offs.push(on(K(c, 'state'), emitState));
       offs.push(on(K(c, 'meta'), emitMeta));
       offs.push(on(K(c, 'active'), emitActive));
+      offs.push(on(K(c, 'beat'), () => h.onBeat && h.onBeat(rd(K(c, 'beat')))));
       offs.push(on(K(c, 'pres:'), emitPres));
       offs.push(
         on(K(c, 'rep:' + uid), (k, r) => {
@@ -387,17 +441,33 @@ function localBackend() {
           }
         })
       );
+      let asleep = false;
       const beat = () => {
-        localStorage.setItem(K(c, 'pres:' + uid), String(Date.now()));
+        if (!asleep) localStorage.setItem(K(c, 'pres:' + uid), String(Date.now()));
         emitPres();
       };
       const bye = () => localStorage.removeItem(K(c, 'pres:' + uid));
+      // uspaná stránka (stejně jako ve Firebase větvi) se ohlásí jako offline
+      offs.push(
+        onSleep(
+          () => {
+            asleep = true;
+            bye();
+            emitPres();
+          },
+          () => {
+            asleep = false;
+            beat();
+          }
+        )
+      );
       beat();
       const t = setInterval(beat, 2000);
       window.addEventListener('beforeunload', bye);
       setTimeout(() => {
         emitMeta();
         emitActive();
+        if (h.onBeat) h.onBeat(rd(K(c, 'beat')));
         emitState();
       });
       return () => {
@@ -486,13 +556,22 @@ function localBackend() {
       return off;
     },
 
-    // napodobuje pravidla databáze: převzít lze jen, když je hostitel offline a já jsem hráč
+    // napodobuje pravidla databáze: převzít lze jen, když je hostitel offline (nebo mu
+    // dlouho netluče srdce) a já jsem hráč
     async claimHost(c, created) {
       const m = rd(K(c, 'meta'));
       const members = rd(K(c, 'members')) || {};
-      if (!m || online(c, m.hostUid) || !members[uid]) return false;
+      const beat = rd(K(c, 'beat'));
+      const stale = typeof beat === 'number' && Date.now() - beat > BEAT_STALE;
+      if (!m || (online(c, m.hostUid) && !stale) || !members[uid]) return false;
       wr(K(c, 'meta'), { hostUid: uid, created: m.created });
+      wr(K(c, 'beat'), Date.now());
       return true;
+    },
+
+    beat(c) {
+      const m = rd(K(c, 'meta'));
+      if (m && m.hostUid === uid) wr(K(c, 'beat'), Date.now());
     },
 
     async sweep(codes) {

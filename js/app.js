@@ -3,7 +3,7 @@
 // ============================================================
 import { BOARD, STABLES, RULES, CARDS, DECKS, JOCKEY_COLOR, PLAYER_COLORS, GAME_NAME, SETTINGS_OPTIONS, ROLES, ROLE_ORDER } from './config.js';
 import * as E from './engine.js';
-import { makeBackend, DUP, ROOM_TTL, lastActivity } from './net.js';
+import { makeBackend, DUP, ROOM_TTL, lastActivity, BEAT_EVERY, BEAT_STALE } from './net.js';
 import { sound, unlock, play as sfx } from './sound.js';
 import { floatAt, confetti, reducedMotion } from './fx.js';
 import { xmas, hatSvg } from './xmas.js';
@@ -139,6 +139,8 @@ const A = {
   cells: [],
   lbKey: null,
   logSeen: 0,
+  offSince: {}, // {uid: od kdy je offline}
+  beat: undefined, // poslední tep hostitele (čas serveru)
   custom: { limit: false, turn: false }, // hostitel zvolil „Vlastní…“ (pole zůstane, i když hodnota odpovídá nabídce)
 };
 
@@ -159,7 +161,11 @@ async function boot() {
   if (code && A.backend) enterRoom(code);
   else showHome(code);
   if (A.backend) sweepRooms();
-  setInterval(() => checkAlive() && checkTakeover(), 3000);
+  setInterval(() => {
+    if (!checkAlive()) return;
+    hostBeat();
+    checkTakeover();
+  }, 3000);
   setInterval(tickClock, 1000);
 }
 
@@ -287,6 +293,8 @@ function enterRoom(code) {
     hostGoneSince: null,
     lbKey: null,
     logSeen: 0,
+    offSince: {},
+    beat: undefined,
     custom: { limit: false, turn: false },
   });
   resetMoney();
@@ -317,8 +325,12 @@ function enterRoom(code) {
       A.active = t;
       checkAlive();
     },
+    onBeat: (t) => {
+      A.beat = t;
+    },
     onPresence: (p) => {
       A.pres = p || {};
+      trackOffline();
       if (A.s && !A.anim) render();
     },
     onError: (e) => toast('Chyba spojení: ' + e.message, 'err'),
@@ -383,6 +395,7 @@ async function onState(s) {
     return showHome('', 'Hostitel tě z této hry vyhodil.');
   }
   A.s = s;
+  trackOffline();
   watchTeamChat(chatTeam(s));
   if (A.seq === null) {
     A.seq = s.evSeq;
@@ -414,6 +427,20 @@ async function onState(s) {
   reactTo(prev, A.s);
 }
 
+// Od kdy je který hráč offline (podle tohoto prohlížeče). Hostitel to předává enginu:
+// offline hráče smí ostatní vyřadit až po RULES.kickGraceMs. Kdo byl offline už při načtení
+// stránky, tomu se lhůta počítá od načtení (raději déle než kratší).
+function trackOffline() {
+  if (!A.s) return;
+  const t = nowMs();
+  for (const p of E.people(A.s)) {
+    if (A.pres[p.id]) delete A.offSince[p.id];
+    else if (!A.offSince[p.id]) A.offSince[p.id] = t;
+  }
+}
+// kolik ms ještě zbývá, než půjde hráče vyřadit (0 = už teď)
+const kickWait = (id) => E.offlineWait({ offSince: A.offSince, now: nowMs() }, id);
+
 function syncDisp() {
   A.disp = {};
   for (const p of A.s.players) A.disp[p.id] = p.pos;
@@ -428,6 +455,7 @@ function updateHostRole() {
       A.queue.push({ id, uid, a });
       drainQueue();
     });
+    hostBeat(true);
   } else if (!amHost && A.hostOff) {
     A.hostOff();
     A.hostOff = null;
@@ -453,7 +481,7 @@ async function drainQueue() {
         // výjimka v enginu nesmí zablokovat frontu – akce by zůstala viset a padala pořád znovu
         let err;
         try {
-          err = E.applyAction(s, job.uid, a, { rng: rand, now: nowMs(), online });
+          err = E.applyAction(s, job.uid, a, { rng: rand, now: nowMs(), online, offSince: { ...A.offSince } });
         } catch (e) {
           console.error(e);
           return 'Akci se nepodařilo provést.';
@@ -471,12 +499,26 @@ async function drainQueue() {
   if (A.queue.length && A.hostOff) drainQueue();
 }
 
-// když je hostitel déle offline, roli převezme první online hráč
+// Tep hostitele: hostitel ho zapisuje, dokud stránka opravdu běží (viz BEAT_EVERY v net.js).
+let lastBeat = 0;
+function hostBeat(force = false) {
+  if (!A.room || !A.meta || A.meta.hostUid !== A.me || !A.hostOff || !A.backend.beat) return;
+  if (!force && Date.now() - lastBeat < BEAT_EVERY) return;
+  lastBeat = Date.now();
+  A.backend.beat(A.room);
+}
+
+// Hostitel je pryč: buď ho databáze nevidí online, nebo mu dlouho nepřišel tep
+// (uspaný mobil drží spojení, ale stránka nic nezpracovává).
+const beatStale = () => typeof A.beat === 'number' && A.backend && A.backend.now() - A.beat > BEAT_STALE;
+const hostAway = () => !!A.meta && A.meta.hostUid !== A.me && (!A.pres[A.meta.hostUid] || beatStale());
+
+// když je hostitel déle pryč, roli převezme první online hráč (kromě hostitele samotného)
 function checkTakeover() {
   const s = A.s;
   const m = A.meta;
   if (!A.room || !s || !m || !A.backend) return;
-  if (m.hostUid === A.me || A.pres[m.hostUid]) {
+  if (!hostAway()) {
     A.hostGoneSince = null;
     return;
   }
@@ -486,7 +528,7 @@ function checkTakeover() {
     return;
   }
   if (Date.now() - A.hostGoneSince < 10000 || A.claiming) return;
-  const first = E.people(s).find((p) => A.pres[p.id] && !E.isBanned(s, p.id));
+  const first = E.people(s).find((p) => A.pres[p.id] && !E.isBanned(s, p.id) && p.id !== m.hostUid);
   if (!first || first.id !== A.me) return;
   A.claiming = true;
   A.backend.claimHost(A.room, m.created).then((ok) => {
@@ -799,7 +841,7 @@ function renderLobby() {
       }</div>
       <section id="lb-mode" class="lb-sec"></section>
       <section id="lb-me" class="lb-sec"></section>
-      <section class="lb-sec"><h3>Hráči <span class="count" id="lb-count"></span></h3><div id="lb-players" class="lb-players"></div></section>
+      <section class="lb-sec"><h3>Hráči <span class="count" id="lb-count"></span></h3><div id="lb-players" class="lb-players"></div><div id="lb-lock"></div></section>
       <section id="lb-settings" class="lb-sec"></section>
       <div id="lb-start"></div>
       <div class="card-foot"><button class="btn link" data-a="rules">${icon('book')} Pravidla</button><button class="btn link" data-a="leaveRoom">${icon(
@@ -866,7 +908,11 @@ function renderLobby() {
     }).join('');
   }
   const jb = $('[data-a="join"]');
-  if (jb) jb.disabled = s.players.length >= max;
+  if (jb) {
+    jb.disabled = s.players.length >= max || !!s.locked;
+    jb.textContent = s.locked ? 'Hra je zamčená' : 'Připojit se';
+  }
+  $('#lb-lock').innerHTML = lockHtml(s, host, !!me);
 
   $('#lb-count').textContent = `${s.players.length}/${max}`;
   const free = max - s.players.length;
@@ -913,12 +959,14 @@ function renderLobby() {
         (host
           ? `<div class="btn-row center"><button class="btn secondary" data-a="shuffleTeams" ${s.players.length < 2 ? 'disabled' : ''}>${icon('dice')} Rozlosovat týmy</button></div>`
           : '') +
-        (free > 0 ? `<p class="muted small center">Ještě ${free} ${plural(free, 'volné místo', 'volná místa', 'volných míst')} – pošli ostatním kód nebo odkaz.</p>` : '');
+        (free > 0 && !s.locked ? `<p class="muted small center">Ještě ${free} ${plural(free, 'volné místo', 'volná místa', 'volných míst')} – pošli ostatním kód nebo odkaz.</p>` : '');
     } else {
       listEl.innerHTML =
         s.players.map((p) => plRow(p)).join('') +
         (free > 0
-          ? `<div class="lb-pl empty"><span class="tok md ghost"></span><span>${free} ${plural(free, 'volné místo', 'volná místa', 'volných míst')} – pošli ostatním kód nebo odkaz</span></div>`
+          ? `<div class="lb-pl empty"><span class="tok md ghost"></span><span>${
+              s.locked ? 'Hra je zamčená – další hráči se nepřipojí' : `${free} ${plural(free, 'volné místo', 'volná místa', 'volných míst')} – pošli ostatním kód nebo odkaz`
+            }</span></div>`
           : '');
     }
   }
@@ -958,6 +1006,7 @@ function renderLobby() {
               turnCustom ? customIn('turnSec', turn || CUSTOM_DEFAULT.turnTime, ct, 's', 'Čas na tah v sekundách') : ''
             }</span></label>
             <label><span>Konec při jmění</span><select data-set="goal">${opts(SETTINGS_OPTIONS.goal, st.goal || 0, goalLabel)}</select></label>
+            <label class="wide"><span>Nejvýš kol v distancu</span><select data-set="jailMax">${opts(SETTINGS_OPTIONS.jailMax, st.jailMax || 0, jailLabel)}</select></label>
             ${
               teams
                 ? `<label class="wide"><span>Role v týmech</span><select data-set="roles">${SETTINGS_OPTIONS.roles
@@ -974,7 +1023,7 @@ function renderLobby() {
             st.startBonus
           )}</b></div><div><span>Délka</span><b>${esc(limLabel)}</b></div><div><span>Čas na tah</span><b>${esc(
             turnTimeLabel(st.turnTime || 0)
-          )}</b></div><div><span>Konec při jmění</span><b>${esc(goalLabel(st.goal || 0))}</b></div>${
+          )}</b></div><div><span>Konec při jmění</span><b>${esc(goalLabel(st.goal || 0))}</b></div><div><span>Distanc nejvýš</span><b>${esc(jailLabel(st.jailMax || 0))}</b></div>${
             teams ? `<div><span>Role</span><b>${esc(rolesLabel(st.roles))}</b></div><div><span>Schvalování nad</span><b>${esc(approvalLabel(appr))}</b></div>` : ''
           }</div>`);
   }
@@ -995,6 +1044,34 @@ function renderLobby() {
     : me
     ? '<p class="waiting">Čeká se, až hostitel spustí hru<span class="dots"></span></p>'
     : '';
+}
+
+// Nástroje hostitele v hlavičce panelu hráčů / týmů během hry: zámek a ukončení hry.
+// Zamčená hra nepustí nikoho nového – do týmové hry ani do odvety (ani vyhozeného pod jiným jménem).
+// Ostatní vidí jen ikonu zámku.
+function hostTools(s, amHost) {
+  if (s.phase !== 'playing') return '';
+  if (!amHost) return s.locked ? `<span class="lock-tag" title="Hostitel hru zamkl – nikdo nový se nepřipojí">${icon('lock')}</span>` : '';
+  const tip = s.locked
+    ? 'Hra je zamčená – nikdo nový se nepřipojí. Kliknutím odemkneš.'
+    : E.teamPlay(s)
+    ? 'Zamknout hru – nikdo nový se už nepřipojí (ani vyhozený hráč pod jiným jménem).'
+    : 'Zamknout hru – nikdo nový se nepřipojí ani do odvety (ani vyhozený hráč pod jiným jménem).';
+  return `<button class="btn link small host-lock ${s.locked ? 'on' : ''}" data-a="lock" data-v="${s.locked ? 0 : 1}" title="${tip}" aria-pressed="${!!s.locked}">${icon(
+    s.locked ? 'lock' : 'unlock'
+  )} ${s.locked ? 'Zamčeno' : 'Zamknout'}</button><button class="btn link small host-end" data-a="hostEndMenu">${icon('flag')} Ukončit hru</button>`;
+}
+
+// zámek hry v lobby: hostitel ho přepíná, ostatní vidí stav
+function lockHtml(s, host, joined) {
+  if (host)
+    return `<div class="lock-row ${s.locked ? 'on' : ''}"><button class="btn secondary small" data-a="lock" data-v="${s.locked ? 0 : 1}" aria-pressed="${!!s.locked}">${icon(
+      s.locked ? 'lock' : 'unlock'
+    )} ${s.locked ? 'Odemknout hru' : 'Zamknout hru'}</button><small class="muted">${
+      s.locked ? 'Hra je zamčená – nikdo nový se nepřipojí.' : 'Až budou všichni uvnitř, hru zamkni – nepřipojí se nikdo cizí ani vyhozený hráč.'
+    }</small></div>`;
+  if (!s.locked) return '';
+  return `<div class="lock-row on">${icon('lock')}<small>${joined ? 'Hostitel hru zamkl – nikdo nový se nepřipojí.' : 'Hostitel hru zamkl – připojit se už nejde.'}</small></div>`;
 }
 
 const approvalLabel = (v) => (v ? E.fmt(v) : 'Bez schvalování');
@@ -1038,6 +1115,15 @@ function readCustom(input, r) {
   return Number.isInteger(n) && n >= r.min && n <= r.max ? n : null;
 }
 const goalLabel = (v) => (v ? E.fmt(v) : 'Bez cíle');
+// nejvýš kol v distancu (0 = dokud nepadne šestka)
+const jailLabel = (v) => (v ? `${v} ${plural(v, 'kolo', 'kola', 'kol')}` : 'Bez limitu (do šestky)');
+// kolik kol v distancu ještě zbývá – text do panelu hráče
+function jailLeftText(p) {
+  const max = (A.s && A.s.settings.jailMax) || 0;
+  if (!max) return '';
+  const left = max - (p.jailTries || 0);
+  return left <= 1 ? ' Když teď šestka nepadne, distanc skončí a příště házíš normálně.' : ` Nejvýš ještě ${left} ${plural(left, 'pokus', 'pokusy', 'pokusů')}, pak distanc skončí sám.`;
+}
 
 // ---------- herní plán ----------
 function cellPos(i) {
@@ -1273,6 +1359,13 @@ function tickClock() {
   document.querySelectorAll('[data-clock="approve"]').forEach((x) => {
     x.textContent = apLeft === null ? '' : mmss(apLeft);
   });
+  let kickDone = false;
+  document.querySelectorAll('[data-clock="kick"]').forEach((x) => {
+    const w = kickWait(x.dataset.id);
+    x.textContent = mmss(w);
+    if (w <= 0) kickDone = true;
+  });
+  if (kickDone) renderModal(true);
   hostTick(now, left, paused);
 }
 
@@ -1399,8 +1492,8 @@ function drawMe() {
   const s = A.s;
   const el = $('#me');
   const me = E.getP(s, A.me);
-  const hostOffline = A.meta && !A.pres[A.meta.hostUid] && s.phase === 'playing';
-  const hostNote = hostOffline ? '<div class="note warn small">Hostitel je offline – tahy se zpracují, až se vrátí, nebo roli za chvíli převezme jiný hráč.</div>' : '';
+  const hostOffline = hostAway() && s.phase === 'playing';
+  const hostNote = hostOffline ? '<div class="note warn small">Hostitel je offline nebo neodpovídá – tahy se zpracují, až se vrátí, nebo roli za chvíli převezme jiný hráč.</div>' : '';
   if (E.teamPlay(s)) return drawMeTeam(el, hostNote);
   el.dataset.k = '';
   if (!me) {
@@ -1467,7 +1560,7 @@ function drawMe() {
         E.getP(s, s.trade.to)
       )} odpoví na nabídku</span></div>${offerMini(s.trade)}</div><button class="btn secondary" data-a="cancelTrade">Zrušit nabídku</button>`;
     } else if (s.stage === 'roll' && me.jail) {
-      acts = `<div class="alert">Máš distanc. Zruší ho <b>šestka</b> nebo propustka. Po šestce házíš znovu.</div>
+      acts = `<div class="alert">Máš distanc. Zruší ho <b>šestka</b> nebo propustka. Po šestce házíš znovu.${jailLeftText(me)}</div>
         <button class="btn big" data-a="roll" data-primary>Zkusit hodit šestku ${KBD}</button>
         ${me.passes.length ? '<div class="btn-row"><button class="btn secondary" data-a="jailPass">Použít propustku</button></div>' : ''}${tools(true)}`;
     } else if (s.stage === 'roll') {
@@ -1609,7 +1702,7 @@ function drawMeTeam(el, hostNote) {
     state = 'turn';
     const fill = amRoller ? '' : `<div class="note small">${roller ? `${esc(roller.name)} je offline – ` : ''}hodit může kdokoli z týmu.</div>`;
     if (s.stage === 'roll' && team.jail) {
-      acts = `${fill}<div class="alert">Tým má distanc. Zruší ho <b>šestka</b> nebo propustka. Po šestce házíš znovu.</div>
+      acts = `${fill}<div class="alert">Tým má distanc. Zruší ho <b>šestka</b> nebo propustka. Po šestce házíš znovu.${jailLeftText(team)}</div>
         <button class="btn big" data-a="roll" data-primary>Zkusit hodit šestku ${KBD}</button>
         ${team.passes.length ? '<div class="btn-row"><button class="btn secondary" data-a="jailPass">Použít propustku</button></div>' : ''}${tools()}`;
     } else if (s.stage === 'roll') {
@@ -1705,6 +1798,11 @@ function drawJoinTeam(el, hostNote) {
   const name = input ? input.value : lsGet('ds_name') || '';
   const alive = s.players.filter((t) => !t.bankrupt);
   if (!alive.some((t) => t.id === A.joinTeam)) A.joinTeam = null;
+  if (s.locked) {
+    el.dataset.k = '';
+    setHtml(el, `<div class="ph"><h3>Sleduješ hru</h3></div><p class="muted">${icon('lock')} Hostitel hru zamkl – noví hráči se už připojit nemůžou.</p>${hostNote}`);
+    return;
+  }
   const full = E.people(s).filter((m) => !E.isBanned(s, m.id)).length >= RULES.maxTeamPlayers;
   el.dataset.k = 'join';
   el._html = null;
@@ -1824,9 +1922,7 @@ function drawPlayers() {
   const hostId = A.meta ? A.meta.hostUid : s.hostId;
   const amHost = hostId === A.me && !!E.getP(s, A.me);
   $('#players').innerHTML =
-    `<div class="ph"><h3>Hráči</h3><span class="ph-meta">${E.activeP(s).length} ve hře</span>${
-      amHost && s.phase === 'playing' ? `<button class="btn link small host-end" data-a="hostEndMenu">${icon('flag')} Ukončit hru</button>` : ''
-    }</div>` +
+    `<div class="ph"><h3>Hráči</h3><span class="ph-meta">${E.activeP(s).length} ve hře</span>${hostTools(s, amHost)}</div>` +
     s.players
       .map((p) => {
         const on = !!A.pres[p.id];
@@ -1865,7 +1961,7 @@ function drawTeams() {
   const amHost = hostId === A.me && E.inGame(s, A.me);
   $('#players').innerHTML =
     `<div class="ph"><h3>Týmy</h3><span class="ph-meta">${E.people(s).filter((m) => !E.isBanned(s, m.id)).length} hráčů</span>${
-      amHost && s.phase === 'playing' ? `<button class="btn link small host-end" data-a="hostEndMenu">${icon('flag')} Ukončit hru</button>` : ''
+      hostTools(s, amHost)
     }</div>` +
     s.players
       .map((p) => {
@@ -2128,6 +2224,9 @@ function renderModal(force = false) {
     A.modalKey = null;
     return;
   }
+  // soupeře v týmové hře doplnit dřív, než se spočítá klíč okna – jinak by první klik
+  // v obchodu změnil klíč a okno by se vykreslilo jako nové (znovu by naskočila animace)
+  if (m.type === 'trade') tradeDefaultTo(m);
   const key = m.type + ':' + (m.to || m.i || m.id || '');
   // nepřekreslovat formulář, do kterého uživatel právě píše
   if (!force && key === A.modalKey && root.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
@@ -2225,7 +2324,9 @@ function sqModal(i) {
   } else if (b.type === 'start') {
     h += `<p>${esc(b.desc)}</p><div class="facts"><span>Odměna <b>${E.fmt(s.settings.startBonus)}</b></span></div>`;
   } else if (b.type === 'jail') {
-    h += `<p>${esc(b.desc)}</p><p class="muted small">Distanc dostaneš i po dvou šestkách v jednom tahu nebo kartou.</p>`;
+    h += `<p>${esc(b.desc)}</p><p class="muted small">Distanc dostaneš i po dvou šestkách v jednom tahu nebo kartou.${
+      s.settings.jailMax ? ` V této hře v něm strávíš nejvýš ${jailLabel(s.settings.jailMax)}, pak distanc skončí sám.` : ''
+    }</p>`;
   } else {
     h += `<p>${esc(b.desc || '')}</p>${b.amount ? `<div class="facts"><span>Částka <b>${E.fmt(b.amount)}</b></span></div>` : ''}`;
   }
@@ -2342,17 +2443,21 @@ function tradeFacts(s, from, to, give, want, viewer) {
   return bal + (lines.length ? `<ul class="tf-list">${lines.join('')}</ul>` : '');
 }
 
+// v týmové hře je soupeř jen jeden – obchod rovnou s ním
+function tradeDefaultTo(m) {
+  if (m.to || !A.s || !E.teamPlay(A.s)) return;
+  const P = myPid();
+  const other = E.activeP(A.s).find((p) => p.id !== P);
+  if (other) m.to = other.id;
+}
+
 function tradeModal(m) {
   const s = A.s;
   const P = myPid();
   const me = P && E.getP(s, P);
   if (!me) return '';
   const team = E.teamPlay(s);
-  // v týmové hře je soupeř jen jeden – rovnou s ním
-  if (!m.to && team) {
-    const other = E.activeP(s).find((p) => p.id !== P);
-    if (other) m.to = other.id;
-  }
+  tradeDefaultTo(m);
   if (!m.to) {
     const others = E.activeP(s).filter((p) => p.id !== P);
     return `<h2>Obchod</h2><p>S kým chceš obchodovat?</p><div class="pick-list">${others
@@ -2557,10 +2662,11 @@ function playerModal(id) {
   const owned = BOARD.map((_, i) => i).filter((i) => s.owner[i] === id);
   const amPlayer = !!E.getP(s, A.me);
   const host = iAmHost() && amPlayer;
+  const meOut = amPlayer && E.getP(s, A.me).bankrupt;
   const canKick =
     amPlayer &&
     !E.isBanned(s, id) &&
-    ((s.phase === 'playing' && !p.bankrupt && (id === A.me || host || !online)) || (host && id !== A.me && (s.phase === 'over' || p.bankrupt)));
+    ((s.phase === 'playing' && !p.bankrupt && (host || (!meOut && (id === A.me || !online)))) || (host && id !== A.me && (s.phase === 'over' || p.bankrupt)));
   return `<div class="p-head" style="--pc:${p.color}"><span class="tok xl" style="--pc:${p.color}">${horse()}</span><div><h2>${esc(p.name)}${
     id === s.hostId ? ' <span class="tag gold">hostitel</span>' : ''
   }</h2><div class="muted">${online ? 'online' : 'offline'}${p.bankrupt ? ' · bankrot' : ` · ${esc(BOARD[p.pos].name)}`}</div></div></div>
@@ -2581,7 +2687,13 @@ function playerModal(id) {
         ? `<div class="btn-row"><button class="btn" data-a="tradeWith" data-id="${id}" ${E.tradeError(s, A.me) ? `disabled title="${esc(E.tradeError(s, A.me))}"` : ''}>Nabídnout obchod</button></div>`
         : ''
     }
-    ${canKick ? `<button class="btn danger" data-a="kick" data-id="${id}">${id === A.me ? 'Vzdát hru' : host ? 'Vyhodit ze hry' : 'Vyřadit ze hry'}</button>` : ''}`;
+    ${
+      !canKick
+        ? ''
+        : !host && id !== A.me && s.phase === 'playing' && kickWait(id) > 0
+        ? `<button class="btn danger" disabled>Vyřadit ze hry</button><p class="muted small">${esc(p.name)} je offline teprve chvíli. Vyřadit půjde za <b data-clock="kick" data-id="${id}"></b>, pokud se mezitím nevrátí.</p>`
+        : `<button class="btn danger" data-a="kick" data-id="${id}">${id === A.me ? 'Vzdát hru' : host ? 'Vyhodit ze hry' : 'Vyřadit ze hry'}</button>`
+    }`;
 }
 
 // okno týmu: peníze, majetek a lidé s rolemi (hostitel tu může člověka vyhodit)
@@ -2720,7 +2832,9 @@ function rulesModal() {
     ['Karty', `${Object.values(DECKS)
       .map((d) => esc(d.name))
       .join(' a ')}. Propustku rušící distanc si můžeš nechat na později.`],
-    ['Distanc', 'Dostaneš ho, když na pole Distanc stoupneš, po dvou šestkách nebo kartou. Končí <b>šestkou</b> (pak házíš znovu a táhneš) nebo použitím propustky.'],
+    ['Distanc', `Dostaneš ho, když na pole Distanc stoupneš, po dvou šestkách nebo kartou. Končí <b>šestkou</b> (pak házíš znovu a táhneš) nebo použitím propustky. Hostitel může v nastavení určit, kolik kol v distancu nejvýš strávíš${
+      st.jailMax ? ` – v této hře <b>${jailLabel(st.jailMax)}</b>` : ''
+    }; po posledním neúspěšném pokusu distanc skončí a v dalším tahu házíš normálně.`],
     [esc(SKIP_NAME), 'Příští tah vynecháš. Do té doby bereš za koně jen základní poplatek.'],
     ['Peníze', `Na začátku ${E.fmt(st.startMoney)}, za průchod Startem ${E.fmt(
       st.startBonus
@@ -2859,6 +2973,8 @@ document.addEventListener('click', async (e) => {
     }
     case 'fullscreen':
       return toggleFullscreen();
+    case 'lock':
+      return act({ t: 'lock', on: el.dataset.v === '1' });
     case 'hostEndMenu':
       return openModal({ type: 'hostEnd' });
     case 'hostEnd': {
@@ -2922,7 +3038,8 @@ document.addEventListener('click', async (e) => {
       if (await confirmBox(q, hostKick ? 'Vyhodit' : 'Ano', true)) {
         closeModal();
         const err = await act({ t: 'kick', target: id });
-        if (!err && hostKick) toast(`${p.name} je vyhozen(a) ze hry.`);
+        const canJoin = A.s && !A.s.locked && A.s.phase !== 'over';
+        if (!err && hostKick) toast(`${p.name} je vyhozen(a) ze hry.${canJoin ? ' Tip: zamkni hru, ať se nevrátí pod jinou identitou.' : ''}`);
       }
       return;
     }
@@ -3107,6 +3224,7 @@ function settingsChange(el) {
     limitValue,
     turnTime,
     goal: Number(val('goal')),
+    ...($('[data-set="jailMax"]') ? { jailMax: Number(val('jailMax')) } : {}),
     ...(appr ? { approval: Number(appr.value) } : {}),
     ...(roles ? { roles: roles.value } : {}),
   }).then((err) => {
@@ -3195,5 +3313,7 @@ document.addEventListener('mouseover', (e) => {
 });
 
 document.addEventListener('visibilitychange', () => {
+  // po návratu do záložky hned ohlásit, že hostitel žije
+  if (!document.hidden) hostBeat(true);
   if (!document.hidden) updateTitle();
 });
