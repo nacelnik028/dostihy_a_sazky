@@ -993,13 +993,18 @@ const ACTIONS = {
     if (s.phase !== 'lobby') return 'Hra už běží.';
     if (id !== s.hostId) return 'Nastavení mění hostitel.';
     const st = s.settings;
+    // vlastní délka hry a čas na tah: jen celé číslo v povoleném rozsahu, jinak se nic nezmění
+    const cm = SETTINGS_OPTIONS.customMinutes;
+    const ct = SETTINGS_OPTIONS.customTurnTime;
+    if (a.limitType === 'minutes' && !isInt(a.limitValue, cm.min, cm.max)) return `Délka hry musí být celý počet minut od ${cm.min} do ${cm.max}.`;
+    if (a.turnTime !== undefined && a.turnTime !== 0 && !isInt(a.turnTime, ct.min, ct.max)) return `Čas na tah musí být celý počet sekund od ${ct.min} do ${ct.max}.`;
     if ([20000, 30000, 40000, 50000].includes(a.startMoney)) st.startMoney = a.startMoney;
     if ([2000, 3000, 4000, 5000].includes(a.startBonus)) st.startBonus = a.startBonus;
     if (['none', 'rounds', 'minutes'].includes(a.limitType)) {
       st.limitType = a.limitType;
-      st.limitValue = a.limitType === 'none' ? 0 : Math.max(5, Math.min(300, a.limitValue | 0));
+      st.limitValue = a.limitType === 'none' ? 0 : a.limitType === 'minutes' ? a.limitValue : Math.max(5, Math.min(300, a.limitValue | 0));
     }
-    if (SETTINGS_OPTIONS.turnTime.includes(a.turnTime)) st.turnTime = a.turnTime;
+    if (a.turnTime === 0 || isInt(a.turnTime, ct.min, ct.max)) st.turnTime = a.turnTime;
     if (SETTINGS_OPTIONS.goal.includes(a.goal)) st.goal = a.goal;
     if (SETTINGS_OPTIONS.approval.includes(a.approval)) st.approval = a.approval;
     if (SETTINGS_OPTIONS.roles.some((o) => o.v === a.roles) && st.roles !== a.roles) {
@@ -1404,6 +1409,8 @@ export function validState(s) {
     if (!isObj(st) || !isStr(st.limitType)) return false;
     if (!['startMoney', 'startBonus', 'limitValue'].every((k) => isNum(st[k]))) return false;
     if (!['turnTime', 'goal', 'approval'].every((k) => opt(st[k], isNum))) return false;
+    if (!isInt(st.limitValue, 0, Math.max(300, SETTINGS_OPTIONS.customMinutes.max))) return false;
+    if (!opt(st.turnTime, (t) => isInt(t, 0, SETTINGS_OPTIONS.customTurnTime.max))) return false;
     if (!opt(st.roles, (r) => SETTINGS_OPTIONS.roles.some((o) => o.v === r))) return false;
     const player = (p) =>
       isObj(p) &&

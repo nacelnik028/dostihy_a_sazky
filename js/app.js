@@ -139,6 +139,7 @@ const A = {
   cells: [],
   lbKey: null,
   logSeen: 0,
+  custom: { limit: false, turn: false }, // hostitel zvolil „Vlastní…“ (pole zůstane, i když hodnota odpovídá nabídce)
 };
 
 // ---------- start aplikace ----------
@@ -286,6 +287,7 @@ function enterRoom(code) {
     hostGoneSince: null,
     lbKey: null,
     logSeen: 0,
+    custom: { limit: false, turn: false },
   });
   resetMoney();
   history.replaceState(null, '', urlFor(code));
@@ -922,22 +924,39 @@ function renderLobby() {
   }
 
   const settingsEl = $('#lb-settings');
-  if (!(settingsEl.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) {
+  // rozepsaný výběr nebo vlastní hodnotu nepřepisovat novým stavem ze serveru
+  if (!(settingsEl.contains(document.activeElement) && ['SELECT', 'INPUT'].includes(document.activeElement.tagName))) {
     const st = s.settings;
     const limVal = st.limitType === 'none' ? 'none' : `${st.limitType}:${st.limitValue}`;
-    const limLabel = (SETTINGS_OPTIONS.limits.find((l) => l.v === limVal) || {}).label || limVal;
+    const limLabel = limitLabel(st);
     const opts = (list, cur, lab = E.fmt) => list.map((v) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(lab(v))}</option>`).join('');
     const appr = st.approval || 0;
+    const turn = st.turnTime || 0;
+    // „Vlastní…“: hostitel ho zvolil, nebo hodnota ve stavu neodpovídá žádné nabídce
+    const limCustom = A.custom.limit || (st.limitType === 'minutes' && !SETTINGS_OPTIONS.limits.some((l) => l.v === limVal));
+    const turnCustom = A.custom.turn || !SETTINGS_OPTIONS.turnTime.includes(turn);
+    const cm = SETTINGS_OPTIONS.customMinutes;
+    const ct = SETTINGS_OPTIONS.customTurnTime;
+    const customIn = (key, val, r, unit, label) =>
+      `<span class="set-custom"><input type="number" data-set="${key}" inputmode="numeric" min="${r.min}" max="${r.max}" step="1" value="${val}" placeholder="${r.min}–${r.max}" aria-label="${label}" title="${label}: ${r.min}–${r.max} ${unit}"><span>${unit}</span></span>`;
     settingsEl.innerHTML =
       '<h3>Nastavení</h3>' +
       (host
         ? `<div class="setgrid">
             <label><span>Startovní kapitál</span><select data-set="startMoney">${opts(SETTINGS_OPTIONS.startMoney, st.startMoney)}</select></label>
             <label><span>Odměna za Start</span><select data-set="startBonus">${opts(SETTINGS_OPTIONS.startBonus, st.startBonus)}</select></label>
-            <label class="wide"><span>Délka hry</span><select data-set="limit">${SETTINGS_OPTIONS.limits
-              .map((l) => `<option value="${l.v}" ${l.v === limVal ? 'selected' : ''}>${esc(l.label)}</option>`)
-              .join('')}</select></label>
-            <label><span>Čas na tah</span><select data-set="turnTime">${opts(SETTINGS_OPTIONS.turnTime, st.turnTime || 0, turnTimeLabel)}</select></label>
+            <label class="wide"><span>Délka hry</span><span class="set-row"><select data-set="limit">${SETTINGS_OPTIONS.limits
+              .map((l) => `<option value="${l.v}" ${!limCustom && l.v === limVal ? 'selected' : ''}>${esc(l.label)}</option>`)
+              .join('')}<option value="custom" ${limCustom ? 'selected' : ''}>Vlastní počet minut…</option></select>${
+              limCustom ? customIn('limitMin', st.limitType === 'minutes' ? st.limitValue : CUSTOM_DEFAULT.minutes, cm, 'min', 'Délka hry v minutách') : ''
+            }</span></label>
+            <label><span>Čas na tah</span><span class="set-row"><select data-set="turnTime">${opts(
+              SETTINGS_OPTIONS.turnTime,
+              turnCustom ? null : turn,
+              turnTimeLabel
+            )}<option value="custom" ${turnCustom ? 'selected' : ''}>Vlastní čas…</option></select>${
+              turnCustom ? customIn('turnSec', turn || CUSTOM_DEFAULT.turnTime, ct, 's', 'Čas na tah v sekundách') : ''
+            }</span></label>
             <label><span>Konec při jmění</span><select data-set="goal">${opts(SETTINGS_OPTIONS.goal, st.goal || 0, goalLabel)}</select></label>
             ${
               teams
@@ -996,8 +1015,27 @@ function rolePickHtml(cur, action, taken) {
 function turnTimeLabel(v) {
   if (!v) return 'Bez limitu';
   if (v < 60) return `${v} s`;
-  const m = v / 60;
-  return Number.isInteger(m) ? `${m} ${plural(m, 'minuta', 'minuty', 'minut')}` : `${String(m).replace('.', ',')} minuty`;
+  const m = Math.floor(v / 60);
+  const sec = v % 60;
+  if (!sec) return `${m} ${plural(m, 'minuta', 'minuty', 'minut')}`;
+  return sec === 30 ? `${m},5 minuty` : `${m} min ${sec} s`;
+}
+// délka hry pro hráče, kteří nastavení jen vidí (i vlastní hodnota, která není v nabídce)
+function limitLabel(st) {
+  const v = st.limitType === 'none' ? 'none' : `${st.limitType}:${st.limitValue}`;
+  const preset = SETTINGS_OPTIONS.limits.find((l) => l.v === v);
+  if (preset) return preset.label;
+  const n = st.limitValue;
+  return st.limitType === 'minutes' ? `${n} ${plural(n, 'minuta', 'minuty', 'minut')}` : `${n} ${plural(n, 'kolo', 'kola', 'kol')}`;
+}
+// výchozí hodnota, když hostitel přepne na „Vlastní…“
+const CUSTOM_DEFAULT = { minutes: 30, turnTime: 120 };
+// přečte celé číslo z pole s vlastní hodnotou; null = neplatné nebo mimo rozsah
+function readCustom(input, r) {
+  const raw = String(input.value).trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= r.min && n <= r.max ? n : null;
 }
 const goalLabel = (v) => (v ? E.fmt(v) : 'Bez cíle');
 
@@ -2987,22 +3025,7 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset.set) {
-    const v = $('[data-set="limit"]').value;
-    const [limitType, limitValue] = v === 'none' ? ['none', 0] : [v.split(':')[0], Number(v.split(':')[1])];
-    const appr = $('[data-set="approval"]');
-    const roles = $('[data-set="roles"]');
-    act({
-      t: 'settings',
-      startMoney: Number($('[data-set="startMoney"]').value),
-      startBonus: Number($('[data-set="startBonus"]').value),
-      limitType,
-      limitValue,
-      turnTime: Number($('[data-set="turnTime"]').value),
-      goal: Number($('[data-set="goal"]').value),
-      ...(appr ? { approval: Number(appr.value) } : {}),
-      ...(roles ? { roles: roles.value } : {}),
-    });
-    el.blur();
+    settingsChange(el);
     return;
   }
   if (el.dataset.tname) {
@@ -3017,6 +3040,91 @@ document.addEventListener('change', (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.type === 'number') tradeInput(e.target);
 });
+
+// změna nastavení v lobby (hostitel); vlastní délka hry a čas na tah se před odesláním zkontrolují
+function settingsChange(el) {
+  const s = A.s;
+  if (!s || s.phase !== 'lobby') return;
+  const st = s.settings;
+  const key = el.dataset.set;
+  const val = (k) => $(`[data-set="${k}"]`).value;
+
+  // Hodnota z pole „Vlastní…“. Při přepnutí výběru na „Vlastní…“ se začne tím, co platí
+  // (nebo výchozí hodnotou). Neplatné číslo v právě upraveném poli se neodešle a vrátí se
+  // zpět; když se mění jiné nastavení, použije se platná hodnota ze stavu.
+  const custom = (inKey, selKey, range, cur, def, msg) => {
+    const inp = $(`[data-set="${inKey}"]`);
+    const keep = cur || def;
+    if (key === selKey || !inp) return keep;
+    const n = readCustom(inp, range);
+    if (n !== null) return n;
+    inp.value = keep;
+    if (key !== inKey) return keep;
+    toast(msg, 'err');
+    return null;
+  };
+  const cm = SETTINGS_OPTIONS.customMinutes;
+  const ct = SETTINGS_OPTIONS.customTurnTime;
+
+  const limSel = val('limit');
+  let limitType = 'none';
+  let limitValue = 0;
+  if (limSel === 'custom') {
+    limitType = 'minutes';
+    limitValue = custom('limitMin', 'limit', cm, st.limitType === 'minutes' ? st.limitValue : 0, CUSTOM_DEFAULT.minutes, `Délka hry musí být celý počet minut od ${cm.min} do ${cm.max}.`);
+  } else if (limSel !== 'none') {
+    const [t, n] = limSel.split(':');
+    [limitType, limitValue] = [t, Number(n)];
+  }
+
+  const turnSel = val('turnTime');
+  const turnTime =
+    turnSel === 'custom'
+      ? custom('turnSec', 'turnTime', ct, st.turnTime || 0, CUSTOM_DEFAULT.turnTime, `Čas na tah musí být celý počet sekund od ${ct.min} do ${ct.max}.`)
+      : Number(turnSel);
+
+  el.blur();
+  if (limitValue === null || turnTime === null) return;
+
+  // přepnutí na „Vlastní…“ (nebo zpět na nabídku) si pamatuje jen tenhle prohlížeč hostitele
+  let opened = null;
+  if (key === 'limit') {
+    A.custom.limit = limSel === 'custom';
+    if (A.custom.limit) opened = 'limitMin';
+  }
+  if (key === 'turnTime') {
+    A.custom.turn = turnSel === 'custom';
+    if (A.custom.turn) opened = 'turnSec';
+  }
+
+  const appr = $('[data-set="approval"]');
+  const roles = $('[data-set="roles"]');
+  act({
+    t: 'settings',
+    startMoney: Number(val('startMoney')),
+    startBonus: Number(val('startBonus')),
+    limitType,
+    limitValue,
+    turnTime,
+    goal: Number(val('goal')),
+    ...(appr ? { approval: Number(appr.value) } : {}),
+    ...(roles ? { roles: roles.value } : {}),
+  }).then((err) => {
+    // přepnutí neprošlo: výběr ukáže znovu to, co ve hře opravdu platí
+    if (err && opened) A.custom[opened === 'limitMin' ? 'limit' : 'turn'] = false;
+    if (A.screen === 'lobby' && A.s && A.s.phase === 'lobby') renderLobby();
+  });
+
+  // po přepnutí na „Vlastní…“ ukázat pole hned a dát do něj kurzor
+  if (opened && A.screen === 'lobby') {
+    renderLobby();
+    const inp = $(`[data-set="${opened}"]`);
+    if (inp) {
+      inp.focus();
+      inp.select();
+    }
+  }
+}
 
 function tradeInput(el) {
   const m = A.modal;

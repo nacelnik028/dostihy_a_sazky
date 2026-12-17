@@ -62,6 +62,9 @@ export const SETTINGS_OPTIONS = {
   ],
   // čas na jeden tah v sekundách (0 = bez limitu); po vypršení tah propadá
   turnTime: [0, 60, 90, 120, 180, 300],
+  // rozsah vlastní hodnoty („Vlastní…“ v lobby): délka hry v minutách, čas na tah v sekundách
+  customMinutes: { min: 5, max: 480 },
+  customTurnTime: { min: 15, max: 1800 },
   // hra skončí, jakmile někdo dosáhne tohoto jmění (0 = bez cíle)
   goal: [0, 100000, 150000, 200000, 300000],
   // za kolik minut může hostitel během hry ukončit hru

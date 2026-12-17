@@ -1005,6 +1005,26 @@ body.animating .dice.can-roll {
 .setgrid .wide {
   grid-column: 1 / -1;
 }
+/* výběr s polem pro vlastní hodnotu; v úzkém sloupci se pole zalomí pod výběr */
+.set-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.set-row select {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.set-custom {
+  flex: 1 1 90px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+}
+.set-custom input {
+  min-width: 0;
+}
 .setstats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
