@@ -519,6 +519,11 @@ body.animating .dice.can-roll {
   text-align: center;
   color: var(--muted);
 }
+/* Načítací karta se ukáže až po chvilce: když server odpoví rychle, nesmí se
+   mezi obrazovkami jen mihnout jako světlý záblesk. */
+.card:has(> .loader) {
+  animation: fade 0.25s 0.4s backwards;
+}
 .loader .emblem {
   width: 72px;
   height: 72px;
@@ -572,6 +577,8 @@ body.animating .dice.can-roll {
   position: absolute;
   top: 14px;
   right: 14px;
+  display: flex;
+  gap: 8px;
 }
 .hero {
   text-align: center;
@@ -1987,8 +1994,35 @@ body.animating .dice.can-roll {
     opacity: 0.45;
   }
 }
-.tb-spacer {
-  flex: 1;
+/* tlačítka vpravo drží pohromadě (celá obrazovka, zvuk, odchod) */
+.tb-right {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  margin-left: auto;
+}
+/* V úzké liště se schovává méně důležité, aby se vše vešlo do jednoho řádku:
+   slovo „Kolo“, při hře na čas číslo kola (zbývající čas je důležitější)
+   a v nejužší liště i ikona hodin. */
+.topbar {
+  container-type: inline-size;
+}
+@container (max-width: 420px) {
+  .topbar:has(.tb-time) .tb-round {
+    display: none;
+  }
+}
+@container (max-width: 350px) {
+  .tb-lbl,
+  .tb-time .ic {
+    display: none;
+  }
+  .tb-time {
+    padding: 0;
+  }
+  .tb-right {
+    gap: 4px;
+  }
 }
 
 .panel {
@@ -3438,6 +3472,26 @@ body:has(.overlay) #app *::after {
 }
 .players-panel .ph {
   align-items: center;
+}
+/* odkaz na pravidla v hlavičce průběhu hry (v horní liště je místo knihy tlačítko odchodu) */
+.log-panel .ph {
+  align-items: center;
+}
+.ph-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  font-size: 12px;
+  margin-left: auto;
+}
+.ph-link .ic {
+  width: 15px;
+  height: 15px;
+}
+.topbar .leave-btn:hover {
+  background: rgba(229, 57, 53, 0.35);
+  border-color: rgba(255, 140, 130, 0.45);
 }
 .end-now {
   margin: 14px 0 10px;

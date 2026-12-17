@@ -1041,7 +1041,7 @@ function buildGame() {
   A.screen = 'game';
   app.innerHTML = `
     <div class="game">
-      <aside class="logcol"><section class="panel log-panel"><div class="ph"><h3>Průběh hry</h3></div><div id="log" class="log"></div></section>${chatPanelHtml()}</aside>
+      <aside class="logcol"><section class="panel log-panel"><div class="ph"><h3>Průběh hry</h3><button class="btn link small ph-link" data-a="rules">${icon('book')} Pravidla</button></div><div id="log" class="log"></div></section>${chatPanelHtml()}</aside>
       <div class="board-wrap"><div class="board" id="board">${BOARD.map(cellHtml).join('')}<div class="bcenter" id="center"></div></div></div>
       <aside class="side">
         <div class="topbar" id="topbar"></div>
@@ -1258,14 +1258,13 @@ function drawTopbar() {
     st.limitType === 'rounds'
       ? `<span class="tb-lbl">Kolo</span> <b>${Math.min(s.round, st.limitValue)}</b><small>/${st.limitValue}</small>`
       : `<span class="tb-lbl">Kolo</span> <b>${s.round}</b>`;
-  const clock = st.limitType === 'minutes' ? `<span class="tb-item" title="Zbývající čas hry">${icon('clock')}<b id="tb-clock">${clockText()}</b></span>` : '';
+  const clock = st.limitType === 'minutes' ? `<span class="tb-item tb-time" title="Zbývající čas hry">${icon('clock')}<b id="tb-clock">${clockText()}</b></span>` : '';
   $('#topbar').innerHTML = `
     <span class="room-chip">${codeTilesHtml('mini', `Kopírovat kód hry${LOCAL ? ' (lokální testovací režim)' : ''}`)}${eyeBtn('rc-eye')}</span>
-    <span class="tb-item" title="Kolo">${round}</span>${clock}
-    <span class="tb-spacer"></span>
-    ${fsBtn()}${sndBtn()}
-    <button class="icon-btn" data-a="rules" title="Pravidla" aria-label="Pravidla">${icon('book')}</button>
-    <button class="icon-btn" data-a="leaveRoom" title="Odejít na úvod" aria-label="Odejít na úvod">${icon('exit')}</button>`;
+    <span class="tb-item tb-round" title="Kolo">${round}</span>${clock}
+    <span class="tb-right">${fsBtn()}${sndBtn()}<button class="icon-btn leave-btn" data-a="leaveRoom" title="Odejít na úvod" aria-label="Odejít na úvod">${icon(
+      'exit'
+    )}</button></span>`;
   tickClock();
 }
 
