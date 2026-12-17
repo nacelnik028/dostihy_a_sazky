@@ -227,7 +227,7 @@ export function newRoom(hostId, hostName, color) {
     v: 1,
     phase: 'lobby', // lobby | playing | over
     hostId,
-    settings: { startMoney: RULES.startMoney, startBonus: RULES.startBonus, limitType: 'none', limitValue: 0, turnTime: 0, goal: 0, approval: 4000 },
+    settings: { startMoney: RULES.startMoney, startBonus: RULES.startBonus, limitType: 'none', limitValue: 0, turnTime: 0, goal: 0, approval: 4000, roles: 'random' },
     mode: 'solo', // solo (každý sám) | teams (dva týmy)
     teams: TEAMS.map((t) => ({ ...t })),
     players: [],
@@ -777,15 +777,31 @@ function startTeams(s, ctx) {
   if (empty) return `${empty.name} nemá žádného hráče.`;
   if (ppl.length > RULES.maxTeamPlayers) return `V týmech může hrát nejvýš ${RULES.maxTeamPlayers} hráčů.`;
   shuffle(ppl, ctx.rng); // náhodné pořadí u kostky i rozdělení rolí
+  const pick = rolesPicked(s);
   const members = [];
   for (const t of s.teams) {
-    ppl
-      .filter((p) => p.team === t.id)
-      .forEach((p, k) => members.push({ id: p.id, name: p.name, team: t.id, color: t.color, pc: p.color, role: ROLE_ORDER[k % ROLE_ORDER.length] }));
+    const list = ppl.filter((p) => p.team === t.id);
+    if (!pick) {
+      list.forEach((p, k) => members.push({ id: p.id, name: p.name, team: t.id, color: t.color, pc: p.color, role: ROLE_ORDER[k % ROLE_ORDER.length] }));
+      continue;
+    }
+    // hráči si role vybrali sami; kdo si nevybral, dostane roli, kterou má v týmu nejmíň lidí
+    const mine = [];
+    for (const p of list) if (own(ROLES, p.role)) mine.push({ id: p.id, name: p.name, team: t.id, color: t.color, pc: p.color, role: p.role });
+    for (const p of list) if (!own(ROLES, p.role)) mine.push({ id: p.id, name: p.name, team: t.id, color: t.color, pc: p.color, role: leastRole(mine) });
+    members.push(...mine);
   }
   s.members = shuffle(members, ctx.rng); // pořadí u kostky nezávislé na rolích
   s.players = s.teams.map(newTeam);
   return null;
+}
+
+// rozdělují se role podle volby hráčů (jinak je rozdělí hra sama)
+export const rolesPicked = (s) => !!s && !!s.settings && s.settings.roles === 'pick';
+// role, kterou mezi danými členy má nejmíň lidí (při shodě podle ROLE_ORDER)
+function leastRole(list) {
+  const count = (r) => list.filter((m) => m.role === r).length;
+  return ROLE_ORDER.reduce((x, y) => (count(y) < count(x) ? y : x));
 }
 
 // do rozehrané týmové hry se dá přidat – nový člověk jde do menšího týmu (nebo do zvoleného)
@@ -801,8 +817,7 @@ function lateJoin(s, id, a) {
   if (!alive.length) return 'Hra už skončila.';
   const n = (tid) => all.filter((m) => m.team === tid).length;
   const t = alive.find((x) => x.id === a.team) || alive.reduce((x, y) => (n(y.id) < n(x.id) ? y : x));
-  const count = (r) => all.filter((m) => m.team === t.id && m.role === r).length;
-  const role = ROLE_ORDER.reduce((x, y) => (count(y) < count(x) ? y : x));
+  const role = rolesPicked(s) && own(ROLES, a.role) ? a.role : leastRole(all.filter((m) => m.team === t.id));
   s.members.push({ id, name, team: t.id, color: t.color, pc: t.color, role });
   log(s, `${tag(id)} se přidává do týmu ${tag(t.id)} (${ROLES[role].name.toLowerCase()}).`);
   return null;
@@ -901,6 +916,7 @@ const ACTIONS = {
     if (s.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) return 'Toto jméno už někdo má.';
     const p = newPlayer(id, name, pickColor(s, a.color));
     if (isTeams(s)) p.team = s.teams.some((t) => t.id === a.team) ? a.team : smallerTeam(s, s.players);
+    if (isTeams(s) && own(ROLES, a.role)) p.role = a.role;
     s.players.push(p);
     log(s, `${tag(id)} se připojuje ke hře.`);
   },
@@ -924,6 +940,12 @@ const ACTIONS = {
       if (!isTeams(s)) return 'Hraje se bez týmů.';
       if (!s.teams.some((t) => t.id === a.team)) return 'Neplatný tým.';
       p.team = a.team;
+    }
+    if (a.role !== undefined) {
+      if (!isTeams(s) || !rolesPicked(s)) return 'Role rozděluje hra.';
+      if (a.role === null) delete p.role;
+      else if (!own(ROLES, a.role)) return 'Neplatná role.';
+      else p.role = a.role;
     }
   },
 
@@ -980,6 +1002,10 @@ const ACTIONS = {
     if (SETTINGS_OPTIONS.turnTime.includes(a.turnTime)) st.turnTime = a.turnTime;
     if (SETTINGS_OPTIONS.goal.includes(a.goal)) st.goal = a.goal;
     if (SETTINGS_OPTIONS.approval.includes(a.approval)) st.approval = a.approval;
+    if (SETTINGS_OPTIONS.roles.some((o) => o.v === a.roles) && st.roles !== a.roles) {
+      st.roles = a.roles;
+      log(s, a.roles === 'pick' ? 'Hostitel nechal hráče vybrat si role.' : 'Role rozdělí hra náhodně.');
+    }
     if (a.mode === 'teams' && !isTeams(s)) {
       if (!s.teams) s.teams = TEAMS.map((t) => ({ ...t }));
       s.mode = 'teams';
@@ -1061,7 +1087,7 @@ const ACTIONS = {
     if (teamPlay(s)) {
       // z členů týmů jsou zase hráči v lobby; týmy i barvy jim zůstanou
       for (const m of s.members) if (isBanned(s, m.id)) nameInLog(s, m.id, m.name);
-      s.players = s.members.filter((m) => !isBanned(s, m.id)).map((m) => ({ ...newPlayer(m.id, m.name, m.pc || m.color), team: m.team }));
+      s.players = s.members.filter((m) => !isBanned(s, m.id)).map((m) => ({ ...newPlayer(m.id, m.name, m.pc || m.color), team: m.team, role: m.role }));
       delete s.members;
       Object.assign(s, { roller: null, votes: {}, approval: null, denied: null });
     }
@@ -1378,6 +1404,7 @@ export function validState(s) {
     if (!isObj(st) || !isStr(st.limitType)) return false;
     if (!['startMoney', 'startBonus', 'limitValue'].every((k) => isNum(st[k]))) return false;
     if (!['turnTime', 'goal', 'approval'].every((k) => opt(st[k], isNum))) return false;
+    if (!opt(st.roles, (r) => SETTINGS_OPTIONS.roles.some((o) => o.v === r))) return false;
     const player = (p) =>
       isObj(p) &&
       isId(p.id) &&
@@ -1388,6 +1415,7 @@ export function validState(s) {
       isNum(p.skip) &&
       arrOf(p.passes, (x) => isObj(x) && isCard(x.deck, x.id)) &&
       opt(p.team, isId) &&
+      opt(p.role, (r) => own(ROLES, r)) &&
       opt(p.lastRoller, isId);
     if (!arrOf(s.players, player)) return false;
     if (s.phase !== 'lobby' && !s.players.length) return false;

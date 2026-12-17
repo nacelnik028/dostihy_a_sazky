@@ -37,12 +37,13 @@ export const TEAMS = [
   { id: 'T2', name: 'Červený tým', color: '#e53935' },
 ];
 
-// Role v týmu. Rozdělují se při spuštění hry na střídačku: pokladník, trenér, vyjednavač…
+// Role v týmu. Hostitel v lobby určí, jestli je hra při spuštění rozdělí sama (na střídačku:
+// pokladník, trenér, vyjednavač…), nebo si je hráči vyberou; kdo si nevybere, dostane chybějící roli.
 // U kostky se střídají všichni bez ohledu na roli.
 export const ROLES = {
-  cash: { name: 'Pokladník', many: 'pokladníci', icon: '💰', desc: 'Schvaluje dražší nákupy a rozhoduje o prodeji majetku, když tým dluží.' },
-  train: { name: 'Trenér', many: 'trenéři', icon: '🏇', desc: 'Kupuje tréninky a Velké ceny, když tým stoupne na koně z vlastní celé stáje.' },
-  trade: { name: 'Vyjednavač', many: 'vyjednavači', icon: '🤝', desc: 'Jako jediný nabízí obchody soupeři a odpovídá na jeho nabídky.' },
+  cash: { name: 'Pokladník', many: 'pokladníci', desc: 'Schvaluje dražší nákupy a rozhoduje o prodeji majetku, když tým dluží.' },
+  train: { name: 'Trenér', many: 'trenéři', desc: 'Kupuje tréninky a Velké ceny, když tým stoupne na koně z vlastní celé stáje.' },
+  trade: { name: 'Vyjednavač', many: 'vyjednavači', desc: 'Jako jediný nabízí obchody soupeři a odpovídá na jeho nabídky.' },
 };
 export const ROLE_ORDER = ['cash', 'train', 'trade'];
 
@@ -67,6 +68,11 @@ export const SETTINGS_OPTIONS = {
   endIn: [1, 2, 5, 10, 15, 30],
   // týmová hra: nákup dražší než tato částka musí schválit pokladník (0 = bez schvalování)
   approval: [0, 2000, 4000, 6000],
+  // týmová hra: role rozdělí hra náhodně, nebo si je hráči vyberou sami
+  roles: [
+    { v: 'random', label: 'Náhodně' },
+    { v: 'pick', label: 'Vyberou si hráči' },
+  ],
 };
 
 // Barvy polí, které nepatří ke stájím (musí se lišit od barev stájí výše).

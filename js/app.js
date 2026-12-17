@@ -1,7 +1,7 @@
 // ============================================================
 //  Uživatelské rozhraní + napojení na síť a hostitelskou logiku.
 // ============================================================
-import { BOARD, STABLES, RULES, CARDS, DECKS, JOCKEY_COLOR, PLAYER_COLORS, GAME_NAME, SETTINGS_OPTIONS, ROLES } from './config.js';
+import { BOARD, STABLES, RULES, CARDS, DECKS, JOCKEY_COLOR, PLAYER_COLORS, GAME_NAME, SETTINGS_OPTIONS, ROLES, ROLE_ORDER } from './config.js';
 import * as E from './engine.js';
 import { makeBackend, DUP, ROOM_TTL, lastActivity } from './net.js';
 import { sound, unlock, play as sfx } from './sound.js';
@@ -58,7 +58,9 @@ const may = (role) => !!A.s && !E.roleError(A.s, A.me, role, onlineSet());
 const roleErr = (role) => (A.s ? E.roleError(A.s, A.me, role, onlineSet()) : null);
 // hraju teď já? (každý sám: jsem na tahu; týmy: jsem u kostky)
 const myRoll = (s) => s.phase === 'playing' && (E.teamPlay(s) ? s.roller === A.me : E.curP(s).id === A.me);
-const roleChip = (m, cls = '') => (m ? `<span class="role-chip r-${m.role} ${cls}" title="${esc(ROLES[m.role].desc)}">${ROLES[m.role].icon} ${ROLES[m.role].name}</span>` : '');
+// obrázek role (SVG ze sprite v index.html); hráč u kostky má obrázek kostky
+const roleIc = (r) => icon(r === 'roll' ? 'dice' : 'role-' + r, 'ric');
+const roleChip = (m, cls = '') => (m ? `<span class="role-chip r-${m.role} ${cls}" title="${esc(ROLES[m.role].desc)}">${roleIc(m.role)} ${ROLES[m.role].name}</span>` : '');
 // jména lidí v roli v týmu (pro texty „rozhoduje pokladník Jana“)
 const holders = (s, tid, role) =>
   E.teamMembers(s, tid)
@@ -778,6 +780,7 @@ function renderLobby() {
   const me = E.getP(s, A.me);
   const host = s.hostId === A.me;
   const teams = E.isTeams(s);
+  const pickRoles = teams && E.rolesPicked(s);
   const max = teams ? RULES.maxTeamPlayers : RULES.maxPlayers;
   if (A.screen !== 'lobby') {
     A.screen = 'lobby';
@@ -815,17 +818,19 @@ function renderLobby() {
     `až ${RULES.maxTeamPlayers} hráčů`
   )}</div>${
     teams
-      ? `<p class="muted small set-hint">Každý tým hraje jako jedna stáj – jedna figurka, jedna kasa. U kostky se členové týmu střídají a každý má svou roli: ${Object.values(ROLES)
-          .map((r) => `${r.icon} ${r.name.toLowerCase()}`)
-          .join(', ')}.</p>`
+      ? `<p class="muted small set-hint">Každý tým hraje jako jedna stáj – jedna figurka, jedna kasa. U kostky se členové týmu střídají a každý má svou roli: ${ROLE_ORDER
+          .map((r) => `<span class="role-inl r-${r}">${roleIc(r)} ${ROLES[r].name.toLowerCase()}</span>`)
+          .join(', ')}. ${pickRoles ? 'Role si hráči vyberou sami.' : 'Role rozdělí hra náhodně při spuštění.'}</p>`
       : ''
   }${!host ? '<p class="muted small set-hint">Způsob hry vybírá hostitel.</p>' : ''}`;
 
-  const key = (me ? 'in' : 'out') + (teams ? ':t' : ':s');
+  const key = (me ? 'in' : 'out') + (teams ? ':t' : ':s') + (teams && pickRoles ? ':r' : '');
   if (A.lbKey !== key) {
     A.lbKey = key;
     const nm = me ? me.name : lsGet('ds_name') || '';
-    const pick = teams ? '<div class="lbl">Tvůj tým</div><div id="lb-teampick" class="team-pick"></div>' : '<div class="lbl">Barva figurky</div><div id="lb-colors" class="swatches"></div>';
+    const pick = teams
+      ? `<div class="lbl">Tvůj tým</div><div id="lb-teampick" class="team-pick"></div>${pickRoles ? '<div class="lbl">Tvoje role</div><div id="lb-rolepick" class="role-pick"></div>' : ''}`
+      : '<div class="lbl">Barva figurky</div><div id="lb-colors" class="swatches"></div>';
     $('#lb-me').innerHTML = me
       ? `<h3>Ty</h3><div class="row"><input id="lb-name" maxlength="16" value="${esc(nm)}" aria-label="Tvoje jméno"><button class="btn secondary" data-a="rename">Uložit</button></div>${pick}`
       : `<h3>Připoj se do hry</h3><input id="lb-name" maxlength="16" placeholder="Tvoje jméno" value="${esc(nm)}" aria-label="Tvoje jméno">${pick}<button class="btn big" data-a="join">Připojit se</button>`;
@@ -842,6 +847,10 @@ function renderLobby() {
       })
       .join('');
     if (!me && !sel) $('#lb-teampick').insertAdjacentHTML('beforeend', '<small class="muted tp-hint">Nevybereš-li, dostaneš se do menšího týmu.</small>');
+    if (pickRoles) {
+      const tid = sel || null;
+      $('#lb-rolepick').innerHTML = rolePickHtml(me ? me.role : A.joinRole, 'pickRole', (r) => (tid ? s.players.filter((p) => p.team === tid && p.role === r && p.id !== A.me).length : null));
+    }
   } else {
     const used = new Map(s.players.map((p) => [p.color, p]));
     if (!me && (!A.joinColor || used.has(A.joinColor))) A.joinColor = (PLAYER_COLORS.find((c) => !used.has(c.hex)) || {}).hex;
@@ -878,6 +887,13 @@ function renderLobby() {
         `<div class="lb-teams">${s.teams
           .map((tm, k) => {
             const list = s.players.filter((p) => p.team === tm.id);
+            const chip = (p) =>
+              !pickRoles
+                ? ''
+                : ROLES[p.role]
+                ? `<span class="role-chip ic r-${p.role}" title="${esc(ROLES[p.role].name)}" aria-label="${esc(ROLES[p.role].name)}">${roleIc(p.role)}</span>`
+                : '<span class="role-chip ic none" title="Zatím bez role – dostane ji při spuštění hry" aria-label="Bez role">?</span>';
+            const missing = pickRoles && list.length ? ROLE_ORDER.filter((r) => !list.some((p) => p.role === r)) : [];
             const other = s.teams[1 - k];
             const move = (p) =>
               host
@@ -887,11 +903,13 @@ function renderLobby() {
                 : '';
             return `<div class="lb-team" style="--pc:${tm.color}"><div class="lbt-head"><span class="tok sm" style="--pc:${tm.color}">${horse()}</span>${
               host ? `<input class="tname" data-tname="${tm.id}" maxlength="16" value="${esc(tm.name)}" aria-label="Název týmu">` : `<b>${esc(tm.name)}</b>`
-            }<span class="lbt-n">${list.length}</span></div>${list.map((p) => plRow(p, move(p))).join('') || '<div class="lb-pl empty"><span>Zatím nikdo</span></div>'}</div>`;
+            }<span class="lbt-n">${list.length}</span></div>${list.map((p) => plRow(p, chip(p) + move(p))).join('') || '<div class="lb-pl empty"><span>Zatím nikdo</span></div>'}${
+              missing.length ? `<div class="lbt-miss">Zatím nikdo: ${missing.map((r) => `<span class="role-inl r-${r}">${roleIc(r)} ${ROLES[r].name.toLowerCase()}</span>`).join(', ')}</div>` : ''
+            }</div>`;
           })
           .join('')}</div>` +
         (host
-          ? `<div class="btn-row center"><button class="btn secondary" data-a="shuffleTeams" ${s.players.length < 2 ? 'disabled' : ''}>🎲 Rozlosovat týmy</button></div>`
+          ? `<div class="btn-row center"><button class="btn secondary" data-a="shuffleTeams" ${s.players.length < 2 ? 'disabled' : ''}>${icon('dice')} Rozlosovat týmy</button></div>`
           : '') +
         (free > 0 ? `<p class="muted small center">Ještě ${free} ${plural(free, 'volné místo', 'volná místa', 'volných míst')} – pošli ostatním kód nebo odkaz.</p>` : '');
     } else {
@@ -921,6 +939,13 @@ function renderLobby() {
               .join('')}</select></label>
             <label><span>Čas na tah</span><select data-set="turnTime">${opts(SETTINGS_OPTIONS.turnTime, st.turnTime || 0, turnTimeLabel)}</select></label>
             <label><span>Konec při jmění</span><select data-set="goal">${opts(SETTINGS_OPTIONS.goal, st.goal || 0, goalLabel)}</select></label>
+            ${
+              teams
+                ? `<label class="wide"><span>Role v týmech</span><select data-set="roles">${SETTINGS_OPTIONS.roles
+                    .map((o) => `<option value="${o.v}" ${o.v === (st.roles || 'random') ? 'selected' : ''}>${esc(o.label)}</option>`)
+                    .join('')}</select></label>`
+                : ''
+            }
             ${teams ? `<label class="wide"><span>Pokladník schvaluje nákupy dražší než</span><select data-set="approval">${opts(SETTINGS_OPTIONS.approval, appr, approvalLabel)}</select></label>` : ''}
           </div>
           <p class="muted small set-hint">Když vyprší čas na tah, tah propadá. Jakmile ${teams ? 'tým' : 'někdo'} dosáhne zvoleného jmění, hra končí a vyhrává ${
@@ -931,7 +956,7 @@ function renderLobby() {
           )}</b></div><div><span>Délka</span><b>${esc(limLabel)}</b></div><div><span>Čas na tah</span><b>${esc(
             turnTimeLabel(st.turnTime || 0)
           )}</b></div><div><span>Konec při jmění</span><b>${esc(goalLabel(st.goal || 0))}</b></div>${
-            teams ? `<div><span>Schvalování nad</span><b>${esc(approvalLabel(appr))}</b></div>` : ''
+            teams ? `<div><span>Role</span><b>${esc(rolesLabel(st.roles))}</b></div><div><span>Schvalování nad</span><b>${esc(approvalLabel(appr))}</b></div>` : ''
           }</div>`);
   }
   const n = s.players.length;
@@ -954,6 +979,19 @@ function renderLobby() {
 }
 
 const approvalLabel = (v) => (v ? E.fmt(v) : 'Bez schvalování');
+const rolesLabel = (v) => (SETTINGS_OPTIONS.roles.find((o) => o.v === (v || 'random')) || SETTINGS_OPTIONS.roles[0]).label;
+
+// výběr role (lobby i přidání do rozehrané hry); taken(r) = kolik lidí z týmu ji už má (null = neznámý tým)
+function rolePickHtml(cur, action, taken) {
+  return (
+    ROLE_ORDER.map((r) => {
+      const R = ROLES[r];
+      const n = taken(r);
+      const sub = n === null ? R.desc : n ? `${R.desc} V týmu už: ${n}.` : R.desc;
+      return `<button class="rpick r-${r} ${r === cur ? 'sel' : ''}" data-a="${action}" data-id="${r}" aria-pressed="${r === cur}" title="${esc(sub)}"><span class="rp-ic">${roleIc(r)}</span><span class="rp-txt"><b>${R.name}</b><small>${r === cur ? (n ? `ty + ${n} další` : 'tvoje role') : n ? `${n} v týmu` : n === 0 ? 'volná' : '&nbsp;'}</small></span></button>`;
+    }).join('') + `<small class="muted tp-hint">${cur ? 'Kliknutím na vybranou roli volbu zrušíš.' : 'Kdo si roli nevybere, dostane při spuštění tu, která v týmu chybí.'}</small>`
+  );
+}
 
 function turnTimeLabel(v) {
   if (!v) return 'Bez limitu';
@@ -1453,12 +1491,12 @@ function drawMeTeam(el, hostNote) {
   if (team.passes.length) tags.push(`<span class="tag gold">Propustka ×${team.passes.length}</span>`);
   // kdy přijdu ke kostce
   let dice = '';
-  if (amRoller) dice = '<span class="tag gold">🎲 házíš ty</span>';
+  if (amRoller) dice = `<span class="tag gold">${roleIc('roll')} házíš ty</span>`;
   else if (playing && !team.bankrupt) {
     const q = E.rollQueue(s, P);
     const k = q.findIndex((x) => x.id === A.me);
-    if (k === 0) dice = `<span class="tag">🎲 ${onTurn ? 'házíš příště' : 'házíš v příštím tahu týmu'}</span>`;
-    else if (k > 0) dice = `<span class="tag">🎲 ke kostce za ${k + 1} ${plural(k + 1, 'tah', 'tahy', 'tahů')} týmu</span>`;
+    if (k === 0) dice = `<span class="tag">${roleIc('roll')} ${onTurn ? 'házíš příště' : 'házíš v příštím tahu týmu'}</span>`;
+    else if (k > 0) dice = `<span class="tag">${roleIc('roll')} ke kostce za ${k + 1} ${plural(k + 1, 'tah', 'tahy', 'tahů')} týmu</span>`;
   }
   const head = `<div class="me-head"><span class="tok xl" style="--pc:${team.color}">${horse()}</span><div class="me-info"><div class="me-name">${esc(team.name)}${
     onTurn ? `<span class="turn-pill">na tahu</span>${timer}` : ''
@@ -1633,7 +1671,11 @@ function drawJoinTeam(el, hostNote) {
   const full = E.people(s).filter((m) => !E.isBanned(s, m.id)).length >= RULES.maxTeamPlayers;
   el.dataset.k = 'join';
   el._html = null;
-  el.innerHTML = `<div class="ph"><h3>Přidej se do hry</h3></div><p class="muted small">Hraje se ve dvou týmech. Vyber si tým – role ti hra přidělí sama.</p>
+  const pickRoles = E.rolesPicked(s);
+  const jt = A.joinTeam;
+  el.innerHTML = `<div class="ph"><h3>Přidej se do hry</h3></div><p class="muted small">Hraje se ve dvou týmech. ${
+    pickRoles ? 'Vyber si tým a roli.' : 'Vyber si tým – role ti hra přidělí sama.'
+  }</p>
     <input id="jn-name" maxlength="16" placeholder="Tvoje jméno" value="${esc(name)}" aria-label="Tvoje jméno">
     <div class="team-pick">${alive
       .map((tm) => {
@@ -1642,7 +1684,11 @@ function drawJoinTeam(el, hostNote) {
           tm.color
         }">${horse()}</span><span class="tp-txt"><b>${esc(tm.name)}</b><small>${n} ${plural(n, 'hráč', 'hráči', 'hráčů')}</small></span>${tm.id === A.joinTeam ? '<span class="tp-ok">✓</span>' : ''}</button>`;
       })
-      .join('')}</div>
+      .join('')}</div>${
+    pickRoles
+      ? `<div class="lbl">Tvoje role</div><div class="role-pick">${rolePickHtml(A.joinRole, 'jnRole', (r) => (jt ? E.teamMembers(s, jt).filter((m) => m.role === r).length : null))}</div>`
+      : ''
+  }
     <button class="btn big" data-a="joinGame" ${full ? 'disabled' : ''}>${full ? 'Hra je plná' : 'Přidat se'}</button>${hostNote}`;
 }
 
@@ -1799,8 +1845,8 @@ function drawTeams() {
             const kick = amHost && m.id !== A.me ? `<button class="x-mini kick-mini" data-a="kick" data-id="${m.id}" title="Vyhodit ze hry" aria-label="Vyhodit ze hry: ${esc(m.name)}">✕</button>` : '';
             return `<div class="tm ${rolling ? 'rolling' : ''} ${m.id === A.me ? 'me' : ''} ${on ? '' : 'off'}"><i class="online ${on ? 'on' : ''}" title="${on ? 'online' : 'offline'}"></i><span class="tm-role" title="${esc(
               ROLES[m.role].name
-            )}">${ROLES[m.role].icon}</span><span class="tm-name">${esc(m.name)}</span>${m.id === A.me ? '<small>ty</small>' : ''}${m.id === hostId ? '<small>hostitel</small>' : ''}${
-              rolling ? '<span class="tm-dice" title="u kostky">🎲</span>' : ''
+            )}">${roleIc(m.role)}</span><span class="tm-name">${esc(m.name)}</span>${m.id === A.me ? '<small>ty</small>' : ''}${m.id === hostId ? '<small>hostitel</small>' : ''}${
+              rolling ? `<span class="tm-dice" title="u kostky">${roleIc('roll')}</span>` : ''
             }${kick}</div>`;
           })
           .join('');
@@ -2597,7 +2643,7 @@ function overModal() {
       goal: `${E.teamPlay(s) ? 'Tým' : 'Někdo'} dosáhl cílového jmění ${E.fmt(s.settings.goal || 0)}.`,
       limit: 'Vypršel limit hry – rozhodlo jmění.',
     }[s.endWhy] || '';
-  const crew = w && w.isTeam ? `<p class="muted small">${E.teamMembers(s, w.id).map((m) => `${ROLES[m.role].icon} ${esc(m.name)}`).join(' · ')}</p>` : '';
+  const crew = w && w.isTeam ? `<p class="muted small">${E.teamMembers(s, w.id).map((m) => `<span class="role-inl r-${m.role}">${roleIc(m.role)} ${esc(m.name)}</span>`).join(' · ')}</p>` : '';
   return `<div class="over-head">${emblem('sm')}<h2>Konec hry</h2>${why ? `<p class="muted small">${esc(why)}</p>` : ''}${
     w ? `<p>${w.isTeam ? 'Vítězí' : 'Vítězem je'} <b>${esc(w.name)}</b>${w.id === myPid() ? ' – gratulujeme!' : ''}</p>${crew}` : ''
   }</div>
@@ -2650,9 +2696,9 @@ function rulesModal() {
     ],
     [
       'Role v týmu',
-      `${Object.values(ROLES)
-        .map((r) => `${r.icon} <b>${r.name}</b> – ${esc(r.desc.charAt(0).toLowerCase() + r.desc.slice(1))}`)
-        .join('<br>')}<br>🎲 <b>Hráč u kostky</b> hází, kupuje a ukončuje tah. Když z nějaké role nikdo není online, rozhoduje za ni hráč u kostky. Ostatní radí palcem 👍 / 👎 – je to jen rada.`,
+      `${ROLE_ORDER
+        .map((r) => `<span class="role-inl r-${r}">${roleIc(r)}</span> <b>${ROLES[r].name}</b> – ${esc(ROLES[r].desc.charAt(0).toLowerCase() + ROLES[r].desc.slice(1))}`)
+        .join('<br>')}<br>Hostitel v lobby určí, jestli role rozdělí hra náhodně, nebo si je hráči vyberou sami (kdo si nevybere, dostane roli, která v týmu chybí).<br><span class="role-inl r-roll">${roleIc('roll')}</span> <b>Hráč u kostky</b> hází, kupuje a ukončuje tah. Když z nějaké role nikdo není online, rozhoduje za ni hráč u kostky. Ostatní radí palcem 👍 / 👎 – je to jen rada.`,
     ],
     [
       'Schvalování nákupu',
@@ -2879,11 +2925,20 @@ document.addEventListener('click', async (e) => {
     case 'jnTeam':
       A.joinTeam = id;
       return drawMe();
+    case 'pickRole': {
+      const p = E.getP(A.s, A.me);
+      if (p && A.s.phase === 'lobby') return act({ t: 'update', role: p.role === id ? null : id });
+      A.joinRole = A.joinRole === id ? null : id;
+      return renderLobby();
+    }
+    case 'jnRole':
+      A.joinRole = A.joinRole === id ? null : id;
+      return drawMe();
     case 'joinGame': {
       const name = ($('#jn-name').value || '').trim();
       if (!name) return toast('Zadej své jméno.', 'err');
       lsSet('ds_name', name);
-      const err = await act({ t: 'join', name, team: A.joinTeam || undefined });
+      const err = await act({ t: 'join', name, team: A.joinTeam || undefined, role: (E.rolesPicked(A.s) && A.joinRole) || undefined });
       if (!err) toast('Jsi ve hře!');
       return;
     }
@@ -2914,7 +2969,7 @@ document.addEventListener('click', async (e) => {
       const name = ($('#lb-name').value || '').trim();
       if (!name) return toast('Zadej své jméno.', 'err');
       lsSet('ds_name', name);
-      return act({ t: 'join', name, color: A.joinColor, team: A.joinTeam || undefined });
+      return act({ t: 'join', name, color: A.joinColor, team: A.joinTeam || undefined, role: (A.s && E.isTeams(A.s) && E.rolesPicked(A.s) && A.joinRole) || undefined });
     }
     case 'rename': {
       const name = ($('#lb-name').value || '').trim();
@@ -2936,6 +2991,7 @@ document.addEventListener('change', (e) => {
     const v = $('[data-set="limit"]').value;
     const [limitType, limitValue] = v === 'none' ? ['none', 0] : [v.split(':')[0], Number(v.split(':')[1])];
     const appr = $('[data-set="approval"]');
+    const roles = $('[data-set="roles"]');
     act({
       t: 'settings',
       startMoney: Number($('[data-set="startMoney"]').value),
@@ -2945,6 +3001,7 @@ document.addEventListener('change', (e) => {
       turnTime: Number($('[data-set="turnTime"]').value),
       goal: Number($('[data-set="goal"]').value),
       ...(appr ? { approval: Number(appr.value) } : {}),
+      ...(roles ? { roles: roles.value } : {}),
     });
     el.blur();
     return;

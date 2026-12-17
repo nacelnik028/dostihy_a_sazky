@@ -4188,6 +4188,7 @@ p.center {
   padding: 8px 10px;
   cursor: pointer;
   color: var(--ink);
+  min-width: 0;
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
 }
 .tpick:hover:not(.sel) {
@@ -4741,4 +4742,127 @@ small.off {
     height: 340px;
     min-height: 0;
   }
+}
+
+/* výběr role v lobby (když si role vybírají hráči) */
+.role-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+.rpick {
+  --rc: #f3eee2;
+  --ri: var(--ink-2);
+  appearance: none;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  border: 2px solid var(--line);
+  background: #fff;
+  border-radius: 14px;
+  padding: 8px 10px;
+  cursor: pointer;
+  color: var(--ink);
+  min-width: 0;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.rpick.r-cash {
+  --rc: #fdeaae;
+  --ri: #6b4a00;
+}
+.rpick.r-train {
+  --rc: #e6defa;
+  --ri: #4c3496;
+}
+.rpick.r-trade {
+  --rc: #d8ecfb;
+  --ri: #164f7a;
+}
+.rpick:hover:not(.sel) {
+  transform: translateY(-1px);
+}
+.rpick.sel {
+  border-color: var(--ri);
+  background: color-mix(in srgb, var(--rc) 55%, #fff);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ri) 18%, transparent);
+}
+.rp-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--rc);
+  font-size: 16px;
+  flex: none;
+}
+.rp-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.rp-txt b {
+  font-size: 14px;
+  color: var(--ri);
+}
+.rp-txt small {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 11.5px;
+}
+.role-chip.ic {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+  font-size: 13px;
+  flex: none;
+}
+.role-chip.none {
+  background: transparent;
+  border: 1px dashed var(--line-2);
+  color: var(--muted);
+}
+.lbt-miss {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 4px 8px 2px;
+}
+
+/* obrázky rolí (SVG místo emoji) */
+.ric {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.18em;
+}
+.role-inl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.role-inl.r-cash,
+.r-cash > .ric,
+.rpick.r-cash .ric {
+  color: #9a6b00;
+}
+.role-inl.r-train,
+.r-train > .ric,
+.rpick.r-train .ric {
+  color: #5b3fb0;
+}
+.role-inl.r-trade,
+.r-trade > .ric,
+.rpick.r-trade .ric {
+  color: #1c6aa3;
+}
+.rp-ic .ric {
+  width: 18px;
+  height: 18px;
+  vertical-align: 0;
 }

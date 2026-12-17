@@ -140,14 +140,15 @@ hostitel může lidi přesouvat, týmy rozlosovat a přejmenovat.
 - **Tým = jedna stáj**: jedna figurka, jedna kasa, koně patří týmu. Všechna pravidla platí pro tým
   stejně jako pro hráče.
 - **U kostky se členové střídají** (offline hráče hra přeskočí). Hází, kupuje a končí tah hráč u kostky.
-- Každý má jednu **roli**, kterou hra při startu rozdělí:
-  - **💰 Pokladník** schvaluje nákupy dražší než limit z lobby (0 / 2 000 / 4 000 / 6 000 Kč, výchozí 4 000)
+- Každý má jednu **roli**. Hostitel v lobby zvolí, jestli je hra při startu rozdělí náhodně, nebo si je
+  hráči vyberou sami (kdo si nevybere, dostane roli, která v jeho týmu chybí):
+  - **Pokladník** schvaluje nákupy dražší než limit z lobby (0 / 2 000 / 4 000 / 6 000 Kč, výchozí 4 000)
     a rozhoduje o prodeji při dluhu. Když do 20 s nikdo neodpoví, nákup se schválí sám.
-  - **🏇 Trenér** kupuje tréninky, když je tým na tahu.
-  - **🤝 Vyjednavač** jako jediný obchoduje s druhým týmem.
+  - **Trenér** kupuje tréninky, když je tým na tahu.
+  - **Vyjednavač** jako jediný obchoduje s druhým týmem.
   - Když z role nikdo není online, rozhoduje hráč u kostky.
 - Ostatní radí palcem **👍 / 👎**; je to jen rada, rozhoduje hráč u kostky.
-- Do rozehrané týmové hry se dá přidat i později – hra novému hráči přidělí roli.
+- Do rozehrané týmové hry se dá přidat i později – hra novému hráči přidělí roli (nebo si ji vybere, pokud to hostitel povolil).
 - Hru končí bankrot týmu; při časovém nebo kolovém limitu vyhrává tým s vyšším jměním.
 
 ### Pravidla
