@@ -2019,17 +2019,57 @@ function logType(m) {
   return '';
 }
 
+// Průběh hry po tazích: nejnovější tah nahoře, uvnitř tahu řádky v pořadí, jak šly za sebou.
+// Jméno hráče, který je na tahu, se v řádcích jeho tahu neopakuje (je v hlavičce).
+function logLine(m, pid) {
+  let html = esc(m).replace(/\+?−?\d{1,3}(?: \d{3})* Kč/g, (a) => `<b class="amt">${a}</b>`);
+  if (pid) {
+    const lead = `{p:${pid}}`;
+    if (html.startsWith(lead)) {
+      let rest = html.slice(lead.length);
+      const team = rest.match(/^ \(\{u:([A-Za-z0-9_-]+)\}\)/);
+      if (team) rest = `{u:${team[1]}}` + rest.slice(team[0].length);
+      else if (/^(: | – )/.test(rest)) rest = rest.replace(/^(: | – )/, '');
+      else if (/^ \p{Ll}/u.test(rest)) rest = rest.slice(1);
+      else rest = null;
+      if (rest != null) html = rest.startsWith('{') ? rest : rest.charAt(0).toUpperCase() + rest.slice(1);
+    }
+  }
+  return html
+    .replace(/\{p:([A-Za-z0-9_-]+)\}/g, (_, id) => nameHtml(E.whoP(A.s, id)))
+    .replace(/\{u:([A-Za-z0-9_-]+)\}/g, (_, id) => `<b class="pu">${esc((E.whoP(A.s, id) || { name: '?' }).name)}</b>`);
+}
+
 function drawLog() {
   const s = A.s;
   const seen = A.logSeen;
-  $('#log').innerHTML = s.log
-    .slice(-80)
+  const groups = [];
+  let g = null;
+  for (const l of s.log.slice(-80)) {
+    if (logType(l.m) === 'turn') {
+      const m = l.m.match(/^Na tahu je \{p:([A-Za-z0-9_-]+)\}(?:, u kostky \{p:([A-Za-z0-9_-]+)\})?/);
+      g = { pid: m && m[1], roller: m && m[2], i: l.i, items: [] };
+      groups.push(g);
+    } else {
+      if (!g) groups.push((g = { pid: null, items: [] }));
+      g.items.push(l);
+    }
+  }
+  $('#log').innerHTML = groups
     .reverse()
-    .map((l) => {
-      const t = logType(l.m);
-      const fresh = l.i > seen ? ' fresh' : '';
-      if (t === 'turn') return `<div class="le turn${fresh}"><span>na tahu ${logHtml(l.m.replace(/^Na tahu je /, '').replace(/\.$/, ''))}</span></div>`;
-      return `<div class="le${t ? ' lk-' + t : ''}${fresh}">${logHtml(l.m)}</div>`;
+    .map((g, n) => {
+      const head = g.pid
+        ? `<div class="lg-head">${nameHtml(E.whoP(s, g.pid))}${
+            g.roller ? `<span class="lg-sub">u kostky ${nameHtml(E.whoP(s, g.roller))}</span>` : ''
+          }${n === 0 ? '<span class="lg-tag">na tahu</span>' : ''}</div>`
+        : '';
+      const rows = g.items
+        .map((l) => {
+          const t = logType(l.m);
+          return `<div class="le${t ? ' lk-' + t : ''}${l.i > seen ? ' fresh' : ''}">${logLine(l.m, g.pid)}</div>`;
+        })
+        .join('');
+      return `<div class="lg${n === 0 ? ' now' : ''}${g.pid ? '' : ' plain'}${g.i > seen ? ' fresh' : ''}">${head}${rows}</div>`;
     })
     .join('');
   A.logSeen = s.logSeq;

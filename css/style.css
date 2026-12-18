@@ -2447,26 +2447,84 @@ body.animating .dice.can-roll {
   background: rgba(0, 0, 0, 0.05);
 }
 
-/* průběh hry */
+/* průběh hry – po tazích, nejnovější nahoře */
 .log {
   max-height: 300px;
   overflow-y: auto;
-  font-size: 13px;
-  line-height: 1.42;
+  font-size: 13.5px;
+  line-height: 1.45;
   padding-right: 4px;
   scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.lg {
+  flex: none;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 2px 4px 4px;
+}
+.lg.now {
+  border-color: color-mix(in srgb, var(--gold) 65%, white);
+  box-shadow: 0 0 0 2px rgba(233, 178, 60, 0.16);
+}
+.lg.plain {
+  background: transparent;
+  border-style: dashed;
+}
+.lg.fresh {
+  animation: logIn 0.6s ease-out;
+}
+.lg-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 6px 4px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.lg-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lg-sub .pn {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.lg-tag {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8a6510;
+  background: #fff3cf;
+  border-radius: 999px;
+  padding: 1px 7px;
 }
 .le {
-  padding: 4px 8px 4px 9px;
+  padding: 3px 8px 3px 8px;
   border-left: 3px solid transparent;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 7px 7px 0;
   margin: 2px 0;
+}
+.le .amt {
+  white-space: nowrap;
 }
 .le.lk-pay {
   border-color: #e47e6e;
 }
+.le.lk-pay .amt {
+  color: #c0392b;
+}
 .le.lk-gain {
   border-color: #3daa5c;
+}
+.le.lk-gain .amt {
+  color: #23863f;
 }
 .le.lk-buy {
   border-color: var(--gold);
@@ -2489,31 +2547,8 @@ body.animating .dice.can-roll {
   border-color: #666;
 }
 .le.lk-dice {
-  color: var(--ink-2);
-}
-.le.turn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   color: var(--muted);
-  margin: 10px 0 4px;
-  padding: 0;
-  border: none;
-}
-.le.turn::before,
-.le.turn::after {
-  content: '';
-  flex: 1;
-  border-top: 1px solid var(--line);
-}
-.le.turn .pn {
-  text-transform: none;
-  letter-spacing: 0;
   font-size: 12.5px;
-  color: var(--ink-2);
 }
 .le.fresh {
   animation: logIn 0.6s ease-out;
@@ -4155,8 +4190,13 @@ body:has(.overlay) #app *::after {
 }
 @media (max-width: 1240px) {
   .game {
-    --bs: min(calc(100vh - 52px), calc(100vw - var(--side) - 74px), 980px);
+    /* 100vw zahrnuje i posuvník stránky – rezerva, aby se panel nezalomil pod plán */
+    --bs: min(calc(100vh - 52px), calc(100vw - var(--side) - 92px), 980px);
     flex-wrap: wrap;
+  }
+  /* průběh hry a chat jsou tady v řádku pod plánem – přilepený panel by je při rolování překryl */
+  .side {
+    position: static;
   }
   .logcol {
     order: 5;
@@ -4704,12 +4744,12 @@ small.off {
 .logcol {
   gap: 12px;
 }
-.logcol .log-panel {
-  flex: 1.4;
+.logcol .log-panel,
+.chat-panel {
+  flex: 1 1 0;
+  min-height: 220px;
 }
 .chat-panel {
-  flex: 1;
-  min-height: 220px;
   display: flex;
   flex-direction: column;
 }
@@ -4842,24 +4882,32 @@ small.off {
     flex-direction: row;
     align-items: stretch;
   }
+  .logcol {
+    height: 400px;
+  }
   .logcol .log-panel,
   .chat-panel {
-    flex: 1;
+    flex: 1 1 0;
     min-width: 0;
+    min-height: 0;
   }
-  .chat-panel {
-    max-height: 420px;
-    min-height: 300px;
+  .logcol .log {
+    max-height: none;
   }
 }
 @media (max-width: 960px) {
   .logcol {
     flex-direction: column;
+    height: auto;
+  }
+  .logcol .log-panel,
+  .chat-panel {
+    flex: none;
+    height: 340px;
+    min-height: 0;
   }
   .chat-panel {
     order: -1;
-    height: 340px;
-    min-height: 0;
   }
 }
 
