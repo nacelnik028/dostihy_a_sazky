@@ -4,6 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#103a1d" />
+    <!-- Pojistka proti podstrčenému kódu (stav hry zapisuje hostitel, tedy kdokoli z hráčů):
+         skripty jen z tohoto webu a z Firebase, žádné vložené skripty ani cizí adresy. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app; frame-src 'self' https://*.firebaseapp.com https://*.firebaseio.com https://*.firebasedatabase.app; object-src 'none'; base-uri 'none'; form-action 'self'"
+    />
+    <meta name="referrer" content="no-referrer" />
     <meta name="description" content="Dostihová stáj – online dostihová obchodní hra pro 2–6 hráčů nebo dva týmy až po 16 lidech." />
     <title>Dostihová stáj</title>
     <link

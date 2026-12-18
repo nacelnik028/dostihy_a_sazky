@@ -1515,7 +1515,14 @@ export function validState(s) {
     if (!opt(s.ranking, (r) => arrOf(r, (x) => isObj(x) && isId(x.id) && isNum(x.worth)))) return false;
     if (!opt(s.banned, (b) => arrOf(b, isStr)) || !opt(s.out, (b) => arrOf(b, isStr))) return false;
     if (!opt(s.bannedNames, (b) => arrOf(b, isStr)) || !opt(s.locked, (v) => typeof v === 'boolean')) return false;
-    if (!opt(s.decks, (d) => isObj(d) && Object.values(d).every(Array.isArray))) return false;
+    // balíčky, hlasy a čítače čte engine dalšího hostitele: nesmyslná hodnota by mu pak
+    // shazovala tahy (např. karta mimo balíček při tažení)
+    if (!opt(s.decks, (d) => isObj(d) && Object.entries(d).every(([k, v]) => own(CARDS, k) && arrOf(v, (id) => isCard(k, id))))) return false;
+    if (!opt(s.votes, (v) => isObj(v) && Object.values(v).every((x) => isObj(x) && isStr(x.key) && isObj(x.v) && Object.values(x.v).every((n) => n === 1 || n === -1))))
+      return false;
+    if (!opt(s.tchatSeq, (t) => isObj(t) && Object.entries(t).every(([k, n]) => isId(k) && isInt(n, 0, 1e9)))) return false;
+    if (!opt(s.acts, (a) => arrOf(a, isStr)) || !opt(s.chatRecent, (c) => arrOf(c, (x) => isObj(x) && isStr(x.u) && isNum(x.at)))) return false;
+    if (!opt(s.mode, (m) => m === 'solo' || m === 'teams')) return false;
     if (s.phase !== 'lobby' && !getP(s, s.players[s.turn].id)) return false;
     return true;
   } catch {

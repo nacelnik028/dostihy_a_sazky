@@ -19,13 +19,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  # Sestavení a nasazení jsou dvě samostatné úlohy (jako ve vzoru od GitHubu).
+  # Když běžely v jedné úloze, nasazení se občas zeptalo na artefakt dřív, než
+  # ho GitHub zaevidoval („No artifacts named github-pages were found“).
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Sestavit web s Firebase konfigurací
         env:
@@ -55,5 +57,12 @@ jobs:
         with:
           path: _site
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5

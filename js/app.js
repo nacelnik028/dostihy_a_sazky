@@ -2046,9 +2046,11 @@ function drawLog() {
   const groups = [];
   let g = null;
   for (const l of s.log) {
-    if (logType(l.m) === 'turn') {
-      const m = l.m.match(/^Na tahu je \{p:([A-Za-z0-9_-]+)\}(?:, u kostky \{p:([A-Za-z0-9_-]+)\})?/);
-      g = { pid: m && m[1], roller: m && m[2], i: l.i, items: [] };
+    // „Na tahu je {p:id}“ začíná nový tah. Odebraný hráč má v průběhu jméno natvrdo (bez {p:}),
+    // pak je řádek jen obyčejný záznam – jinak by vznikl prázdný tah bez hlavičky.
+    const m = logType(l.m) === 'turn' && l.m.match(/^Na tahu je \{p:([A-Za-z0-9_-]+)\}(?:, u kostky \{p:([A-Za-z0-9_-]+)\})?/);
+    if (m) {
+      g = { pid: m[1], roller: m[2], i: l.i, items: [] };
       groups.push(g);
     } else {
       // odveta začíná vlastním blokem, ať se lobby nové hry nepřilepí k poslednímu tahu
