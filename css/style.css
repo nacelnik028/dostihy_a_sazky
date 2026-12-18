@@ -23,6 +23,7 @@
   --red-dk: #8f2a1f;
   --side: 390px;
   --logw: 300px;
+  --zoom: 1; /* zvětšení rozhraní na velkých obrazovkách, viz konec souboru */
   --ui: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   --cond: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   --serif: 'Playfair Display', Georgia, serif;
@@ -499,8 +500,8 @@ body.animating .dice.can-roll {
    Úvod, lobby
    ============================================================ */
 .screen {
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100vh / var(--zoom));
+  min-height: calc(100dvh / var(--zoom));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1095,7 +1096,7 @@ body.animating .dice.can-roll {
    Herní obrazovka
    ============================================================ */
 .game {
-  --bs: min(calc(100vh - 52px), calc(100vw - var(--side) - var(--logw) - 106px), 980px);
+  --bs: min(calc(100vh / var(--zoom) - 52px), calc(100vw / var(--zoom) - var(--side) - var(--logw) - 106px), 980px);
   display: flex;
   gap: 16px;
   padding: 14px;
@@ -1935,7 +1936,7 @@ body.animating .dice.can-roll {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: calc(100vh - 28px);
+  max-height: calc(100vh / var(--zoom) - 28px);
   overflow-y: auto;
   position: sticky;
   top: 14px;
@@ -2607,8 +2608,8 @@ body:has(.overlay) #app *::after {
   border-radius: 22px;
   max-width: 540px;
   width: 100%;
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100vh / var(--zoom) - 32px);
+  max-height: calc(100dvh / var(--zoom) - 32px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 22px;
@@ -3138,7 +3139,7 @@ body:has(.overlay) #app *::after {
   pointer-events: none;
   transition: opacity 0.2s, transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.3);
   z-index: 130;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw / var(--zoom) - 32px);
   text-align: center;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -3161,8 +3162,8 @@ body:has(.overlay) #app *::after {
 .float {
   position: fixed;
   transform: translate(-50%, -50%);
-  font: 800 18px var(--cond);
-  padding: 2px 10px;
+  font: 800 calc(18px * var(--zoom)) var(--cond);
+  padding: calc(2px * var(--zoom)) calc(10px * var(--zoom));
   border-radius: 999px;
   white-space: nowrap;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
@@ -3177,7 +3178,7 @@ body:has(.overlay) #app *::after {
   background: #fde0dc;
 }
 .float.big {
-  font-size: 22px;
+  font-size: calc(22px * var(--zoom));
   color: #3a2400;
   background: linear-gradient(180deg, #fff3c4, #f0c04a);
 }
@@ -4191,7 +4192,7 @@ body:has(.overlay) #app *::after {
 @media (max-width: 1240px) {
   .game {
     /* 100vw zahrnuje i posuvník stránky – rezerva, aby se panel nezalomil pod plán */
-    --bs: min(calc(100vh - 52px), calc(100vw - var(--side) - 92px), 980px);
+    --bs: min(calc(100vh / var(--zoom) - 52px), calc(100vw / var(--zoom) - var(--side) - 92px), 980px);
     flex-wrap: wrap;
   }
   /* průběh hry a chat jsou tady v řádku pod plánem – přilepený panel by je při rolování překryl */
@@ -5032,4 +5033,38 @@ small.off {
   width: 18px;
   height: 18px;
   vertical-align: 0;
+}
+
+/* ---------- velké obrazovky (1440p, 4K) ----------
+   Rozhraní má rozměry v pixelech a hrací plán nejvýš 980 px, takže by na velkém monitoru
+   zůstalo malé v rohu. Proto ho celé zvětšíme (zoom) – písmo i obrázky jsou vektorové,
+   takže zůstanou ostré. Prahy odpovídají místu, které hra potřebuje (asi 1760 × 1035 px
+   na jedno zvětšení). Zoom násobí i jednotky vh/vw, proto se výše dělí var(--zoom).
+   Vrstva efektů #fx se nezvětšuje: plovoucí částky se umisťují podle skutečné polohy
+   prvků na obrazovce, roste jen jejich písmo. */
+@media (min-width: 2200px) and (min-height: 1295px) {
+  :root {
+    --zoom: 1.25;
+  }
+}
+@media (min-width: 2640px) and (min-height: 1555px) {
+  :root {
+    --zoom: 1.5;
+  }
+}
+@media (min-width: 3080px) and (min-height: 1810px) {
+  :root {
+    --zoom: 1.75;
+  }
+}
+@media (min-width: 3520px) and (min-height: 2070px) {
+  :root {
+    --zoom: 2;
+  }
+}
+#app,
+#modal-root,
+#confirm-root,
+#toast {
+  zoom: var(--zoom);
 }
