@@ -2045,31 +2045,39 @@ function drawLog() {
   const seen = A.logSeen;
   const groups = [];
   let g = null;
-  for (const l of s.log.slice(-80)) {
+  for (const l of s.log) {
     if (logType(l.m) === 'turn') {
       const m = l.m.match(/^Na tahu je \{p:([A-Za-z0-9_-]+)\}(?:, u kostky \{p:([A-Za-z0-9_-]+)\})?/);
       g = { pid: m && m[1], roller: m && m[2], i: l.i, items: [] };
       groups.push(g);
     } else {
-      if (!g) groups.push((g = { pid: null, items: [] }));
+      // odveta začíná vlastním blokem, ať se lobby nové hry nepřilepí k poslednímu tahu
+      if (!g || /^Nová hra/.test(l.m)) groups.push((g = { pid: null, items: [] }));
       g.items.push(l);
     }
   }
+  // engine drží jen posledních 150 záznamů – useknutý začátek nejstaršího tahu nezobrazujeme
+  if (groups.length > 1 && !groups[0].pid && s.log[0].i > 1 && !/^(Nová hra|Hra začíná)/.test(s.log[0].m)) groups.shift();
+  const live = s.phase === 'playing';
   $('#log').innerHTML = groups
+    .slice(-40)
     .reverse()
     .map((g, n) => {
+      const now = n === 0 && live && g.pid;
       const head = g.pid
         ? `<div class="lg-head">${nameHtml(E.whoP(s, g.pid))}${
             g.roller ? `<span class="lg-sub">u kostky ${nameHtml(E.whoP(s, g.roller))}</span>` : ''
-          }${n === 0 ? '<span class="lg-tag">na tahu</span>' : ''}</div>`
+          }${now ? '<span class="lg-tag">na tahu</span>' : ''}</div>`
         : '';
+      // nový tah se animuje celý, jeho řádky už ne podruhé
+      const gFresh = g.i > seen;
       const rows = g.items
         .map((l) => {
           const t = logType(l.m);
-          return `<div class="le${t ? ' lk-' + t : ''}${l.i > seen ? ' fresh' : ''}">${logLine(l.m, g.pid)}</div>`;
+          return `<div class="le${t ? ' lk-' + t : ''}${!gFresh && l.i > seen ? ' fresh' : ''}">${logLine(l.m, g.pid)}</div>`;
         })
         .join('');
-      return `<div class="lg${n === 0 ? ' now' : ''}${g.pid ? '' : ' plain'}${g.i > seen ? ' fresh' : ''}">${head}${rows}</div>`;
+      return `<div class="lg${now ? ' now' : ''}${g.pid ? '' : ' plain'}${gFresh ? ' fresh' : ''}">${head}${rows}</div>`;
     })
     .join('');
   A.logSeen = s.logSeq;
