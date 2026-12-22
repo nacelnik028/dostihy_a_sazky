@@ -1209,7 +1209,14 @@ function cellHtml(b, i) {
     inner = `<div class="cbody"><div class="cname">${esc(b.name)}</div>${sub}</div>`;
   }
   const badge = E.isOwnable(i) ? '<span class="obadge" aria-hidden="true"></span>' : '';
-  return `<div class="cell ${sideOf(i)} t-${b.type}${b.type === 'card' ? ` deck-${b.deck}` : ''}" style="${sc}grid-row:${r};grid-column:${c}" data-a="sq" data-i="${i}" role="button" tabindex="0" aria-label="${esc(b.name)}">${inner}${badge}<div class="tokens"></div></div>`;
+  return `<div class="cell ${sideOf(i)} t-${b.type}${b.type === 'card' ? ` deck-${b.deck}` : ''}" style="${sc}grid-row:${r};grid-column:${c}" data-a="sq" data-i="${i}" role="button" tabindex="0" aria-label="${esc(b.name)}">${inner}${badge}</div>`;
+}
+
+// místo pro figurky u pole i: leží nad plánem mimo políčko, aby figurky chodily po vnitřním okraji
+function tokensHtml(i) {
+  const [r, c] = cellPos(i);
+  const at = i % 10 === 0 ? `corner c${i}` : 'bltr'[Math.floor(i / 10)] + (i % 10 === 1 ? ' first' : i % 10 === 9 ? ' last' : '');
+  return `<div class="tokens at-${at}" style="grid-area:${r}/${c}/${r + 1}/${c + 1}"></div>`;
 }
 
 function buildGame() {
@@ -1217,7 +1224,7 @@ function buildGame() {
   app.innerHTML = `
     <div class="game">
       <aside class="logcol"><section class="panel log-panel"><div class="ph"><h3>Průběh hry</h3><button class="btn link small ph-link" data-a="rules">${icon('book')} Pravidla</button></div><div id="log" class="log"></div></section>${chatPanelHtml()}</aside>
-      <div class="board-wrap"><div class="board" id="board">${BOARD.map(cellHtml).join('')}<div class="bcenter" id="center"></div></div></div>
+      <div class="board-wrap"><div class="board" id="board">${BOARD.map(cellHtml).join('')}<div class="bcenter" id="center"></div>${BOARD.map((_, i) => tokensHtml(i)).join('')}</div></div>
       <aside class="side">
         <div class="topbar" id="topbar"></div>
         <section class="panel me-panel" id="me"></section>
@@ -1225,6 +1232,7 @@ function buildGame() {
       </aside>
     </div>`;
   A.cells = [...document.querySelectorAll('#board .cell')];
+  A.spots = [...document.querySelectorAll('#board .tokens')];
   A.logSeen = A.s ? A.s.logSeq : 0;
   A.chatHtml = null;
 }
@@ -1290,7 +1298,7 @@ function drawTokens() {
     const list = by[i] || [];
     el.classList.toggle('here', !!cur && list.some((p) => p.id === cur));
     setHtml(
-      el.querySelector('.tokens'),
+      A.spots[i],
       list
         .map(
           (p) =>

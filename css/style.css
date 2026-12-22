@@ -1412,38 +1412,80 @@ body.animating .dice.can-roll {
   background: linear-gradient(135deg, #fde3dc, #eea291);
 }
 
-/* figurky na plánu */
+/* figurky na plánu: chodí po trávě těsně u vnitřního okraje polí, takže nezakrývají jméno,
+   cenu ani tréninky. Oblast mřížky je políčko, .tokens z ní vyčnívá směrem do středu.
+   Víc figurek na jednom poli se skládá po dvou vedle sebe. */
 .tokens {
+  --deep: calc(var(--u) * 1.5);
+  --over: calc(var(--u) * -0.1);
+  --shift: 0px;
   position: absolute;
-  inset: 0;
   display: flex;
   flex-wrap: wrap;
-  align-content: center;
+  align-content: flex-start;
   justify-content: center;
   gap: 1px;
   pointer-events: none;
-  padding: calc(var(--u) * 0.06);
   z-index: 3;
 }
-.side-b .tokens {
-  align-content: flex-end;
+.at-b,
+.at-t {
+  left: calc(var(--over) + var(--shift));
+  right: calc(var(--over) - var(--shift));
+  height: var(--deep);
 }
-.side-t .tokens {
-  align-content: flex-start;
-}
-.side-l .tokens {
+.at-l,
+.at-r {
   flex-direction: column;
-  flex-wrap: wrap;
-  align-content: flex-start;
+  top: calc(var(--over) + var(--shift));
+  bottom: calc(var(--over) - var(--shift));
+  width: var(--deep);
 }
-.side-r .tokens {
-  flex-direction: column;
-  flex-wrap: wrap;
-  align-content: flex-end;
+.at-b {
+  bottom: calc(100% + var(--u) * 0.06);
+  flex-wrap: wrap-reverse;
 }
-/* v rohových polích stojí figurky dole, aby nezakrývaly název */
-.corner .tokens {
-  align-content: flex-end;
+.at-t {
+  top: calc(100% + var(--u) * 0.06);
+}
+.at-l {
+  left: calc(100% + var(--u) * 0.06);
+}
+.at-r {
+  right: calc(100% + var(--u) * 0.06);
+  flex-wrap: wrap-reverse;
+}
+/* pole vedle rohu uhnou kousek od něj, jinak by se překrývaly s figurkou za rohem */
+.at-b.first,
+.at-t.last,
+.at-l.first,
+.at-r.last {
+  --shift: calc(var(--u) * -0.15);
+}
+.at-b.last,
+.at-t.first,
+.at-l.last,
+.at-r.first {
+  --shift: calc(var(--u) * 0.15);
+}
+/* v rohových polích stojí figurky ve vnitřním rohu, tři vedle sebe i na mobilu */
+.at-corner {
+  inset: calc(var(--u) * 0.05) 0;
+  justify-content: flex-start;
+}
+.tokens.at-corner .tok {
+  min-width: 12px;
+  min-height: 12px;
+}
+.at-corner.c10 {
+  justify-content: flex-end;
+}
+.at-corner.c20 {
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+}
+.at-corner.c30 {
+  flex-wrap: wrap-reverse;
 }
 .tokens .tok {
   width: calc(var(--u) * 0.46);
