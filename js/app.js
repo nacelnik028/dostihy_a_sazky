@@ -7,6 +7,7 @@ import { makeBackend, DUP, ROOM_TTL, lastActivity, BEAT_EVERY, BEAT_STALE } from
 import { sound, unlock, play as sfx } from './sound.js';
 import { floatAt, confetti, reducedMotion } from './fx.js';
 import { xmas, hatSvg } from './xmas.js';
+import { qrSvg } from './qr.js';
 
 // ---------- pomocníci ----------
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -160,13 +161,49 @@ async function boot() {
   const code = cleanCode(params.get('room'));
   if (code && A.backend) enterRoom(code);
   else showHome(code);
-  if (A.backend) sweepRooms();
+  if (A.backend) {
+    sweepRooms();
+    if (A.backend.onConnection) A.backend.onConnection(connectionChanged);
+  }
   setInterval(() => {
     if (!checkAlive()) return;
     hostBeat();
     checkTakeover();
   }, 3000);
   setInterval(tickClock, 1000);
+}
+
+// Výpadek internetu: bez upozornění to vypadá, že hra zamrzla. Krátká přerušení (přepnutí
+// Wi-Fi a dat) se neukazují, spojení se obnoví samo.
+let netTimer;
+// prvek nemusí existovat: po nasazení se může nový skript potkat se starým index.html z mezipaměti
+const connectionPill = (show) => $('#net')?.classList.toggle('show', show);
+function connectionChanged(ok) {
+  clearTimeout(netTimer);
+  if (ok) return connectionPill(false);
+  netTimer = setTimeout(() => A.room && connectionPill(true), 3000);
+}
+
+// Displej ve hře nezhasne. Uspaný mobil je pro ostatní offline, a když je to mobil hostitele,
+// zastavila by se hra všem. Zámek drží jen viditelná stránka, po návratu se vyžádá znovu.
+let wake = null;
+async function keepAwake() {
+  if (!navigator.wakeLock) return;
+  const wanted = () => !!A.room && !!A.s && A.s.phase !== 'over' && !document.hidden;
+  if (!wanted()) {
+    if (wake && wake.release) wake.release().catch(() => {});
+    return;
+  }
+  if (wake) return;
+  wake = 'pending';
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    wake = lock;
+    lock.addEventListener('release', () => wake === lock && (wake = null));
+    if (!wanted()) lock.release().catch(() => {});
+  } catch {
+    wake = null; // třeba úsporný režim baterie
+  }
 }
 
 // js/firebase-config.js není v gitu: lokálně ho máš vytvořený ty, na GitHub Pages ho
@@ -341,8 +378,10 @@ function leaveRoom() {
   if (A.unwatch) A.unwatch();
   if (A.hostOff) A.hostOff();
   watchTeamChat(null);
+  connectionPill(false);
   Object.assign(A, { unwatch: null, hostOff: null, queue: [], room: null, s: null, prev: null, meta: undefined, active: undefined, alive: false, raw: null });
   closeModal();
+  keepAwake();
 }
 
 const expiredMsg = (code) => `Hra s kódem ${code} vypršela, protože se v ní ${ROOM_TTL / 3600000} hodin nehrálo. Založ novou.`;
@@ -563,6 +602,7 @@ function render() {
   else renderGame();
   renderModal();
   updateTitle();
+  keepAwake();
 }
 
 function nameHtml(p) {
@@ -815,6 +855,8 @@ function refreshCode() {
   });
 }
 
+const inviteBtn = () => `<button class="icon-btn rc-qr" data-a="invite" title="Pozvat QR kódem" aria-label="Pozvat QR kódem">${icon('qr')}</button>`;
+
 // hostitelem je ten, koho uvádí meta (stav hry se dorovná při jeho první akci)
 const iAmHost = () => (A.meta ? A.meta.hostUid === A.me : !!(A.s && A.s.hostId === A.me));
 
@@ -833,16 +875,18 @@ function renderLobby() {
     resetMoney();
     app.innerHTML = `<div class="screen lobby-screen"><div class="card lobby">
       <div class="card-top">${emblem('sm')}<div class="ct-text"><div class="eyebrow">Příprava hry</div><h1 class="title small">${GAME_NAME}</h1></div>${fsBtn()}${sndBtn()}</div>
+      <div class="lb-cols"><div class="lb-col" id="lb-left"><div id="lb-invite">
       <div class="room-code"><span>Kód hry</span><div class="code-box">${codeTilesHtml()}${eyeBtn('code-eye')}</div><small class="code-hint">${
         IS_TOUCH ? 'Klepnutím' : 'Kliknutím'
       } na kód ho zkopíruješ, i když je schovaný.</small></div>
-      <div class="btn-row center share-row"><button class="btn secondary" data-a="copyLink">${icon('link')} Kopírovat odkaz</button>${
+      <div class="btn-row center share-row"><button class="btn" data-a="invite">${icon('qr')} QR kód</button><button class="btn secondary" data-a="copyLink">${icon('link')} Kopírovat odkaz</button>${
         navigator.share ? `<button class="btn secondary" data-a="shareLink">${icon('share')} Sdílet</button>` : ''
-      }</div>
+      }</div></div>
       <section id="lb-mode" class="lb-sec"></section>
-      <section id="lb-me" class="lb-sec"></section>
+      <section id="lb-me" class="lb-sec"></section></div>
+      <div class="lb-col">
       <section class="lb-sec"><h3>Hráči <span class="count" id="lb-count"></span></h3><div id="lb-players" class="lb-players"></div><div id="lb-lock"></div></section>
-      <section id="lb-settings" class="lb-sec"></section>
+      <section id="lb-settings" class="lb-sec"></section></div></div>
       <div id="lb-start"></div>
       <div class="card-foot"><button class="btn link" data-a="rules">${icon('book')} Pravidla</button><button class="btn link" data-a="leaveRoom">${icon(
         'exit'
@@ -863,21 +907,28 @@ function renderLobby() {
   )}</div>${
     teams
       ? `<p class="muted small set-hint">Každý tým hraje jako jedna stáj – jedna figurka, jedna kasa. U kostky se členové týmu střídají a každý má svou roli: ${ROLE_ORDER
-          .map((r) => `<span class="role-inl r-${r}">${roleIc(r)} ${ROLES[r].name.toLowerCase()}</span>`)
-          .join(', ')}. ${pickRoles ? 'Role si hráči vyberou sami.' : 'Role rozdělí hra náhodně při spuštění.'}</p>`
+          .map((r, k) => `<span class="nobr"><span class="role-inl r-${r}">${roleIc(r)} ${ROLES[r].name.toLowerCase()}</span>${k < ROLE_ORDER.length - 1 ? ',' : '.'}</span>`)
+          .join(' ')} ${pickRoles ? 'Role si hráči vyberou sami.' : 'Role rozdělí hra náhodně při spuštění.'}</p>`
       : ''
   }${!host ? '<p class="muted small set-hint">Způsob hry vybírá hostitel.</p>' : ''}`;
 
   const key = (me ? 'in' : 'out') + (teams ? ':t' : ':s') + (teams && pickRoles ? ':r' : '');
   if (A.lbKey !== key) {
     A.lbKey = key;
+    // kdo přišel přes odkaz nebo QR kód a ještě není ve hře, má připojení hned nahoře
+    const left = $('#lb-left');
+    if (me) left.append($('#lb-invite'), $('#lb-mode'), $('#lb-me'));
+    else left.append($('#lb-me'), $('#lb-invite'), $('#lb-mode'));
+    const inviter = s.players.find((p) => p.id === s.hostId);
     const nm = me ? me.name : lsGet('ds_name') || '';
     const pick = teams
       ? `<div class="lbl">Tvůj tým</div><div id="lb-teampick" class="team-pick"></div>${pickRoles ? '<div class="lbl">Tvoje role</div><div id="lb-rolepick" class="role-pick"></div>' : ''}`
       : '<div class="lbl">Barva figurky</div><div id="lb-colors" class="swatches"></div>';
     $('#lb-me').innerHTML = me
       ? `<h3>Ty</h3><div class="row"><input id="lb-name" maxlength="16" value="${esc(nm)}" aria-label="Tvoje jméno"><button class="btn secondary" data-a="rename">Uložit</button></div>${pick}`
-      : `<h3>Připoj se do hry</h3><input id="lb-name" maxlength="16" placeholder="Tvoje jméno" value="${esc(nm)}" aria-label="Tvoje jméno">${pick}<button class="btn big" data-a="join">Připojit se</button>`;
+      : `<h3>Připoj se do hry</h3>${
+          inviter ? `<p class="lb-hello"><span class="tok md" style="--pc:${inviter.color}">${horse()}</span><span><b>${esc(inviter.name)}</b> tě zve do hry. Napiš své jméno a můžeš hrát.</span></p>` : ''
+        }<input id="lb-name" maxlength="16" placeholder="Tvoje jméno" value="${esc(nm)}" aria-label="Tvoje jméno">${pick}<button class="btn big" data-a="join">Připojit se</button>`;
   }
   if (teams) {
     if (!me && !s.teams.some((x) => x.id === A.joinTeam)) A.joinTeam = null;
@@ -959,14 +1010,14 @@ function renderLobby() {
         (host
           ? `<div class="btn-row center"><button class="btn secondary" data-a="shuffleTeams" ${s.players.length < 2 ? 'disabled' : ''}>${icon('dice')} Rozlosovat týmy</button></div>`
           : '') +
-        (free > 0 && !s.locked ? `<p class="muted small center">Ještě ${free} ${plural(free, 'volné místo', 'volná místa', 'volných míst')} – pošli ostatním kód nebo odkaz.</p>` : '');
+        (free > 0 && !s.locked ? `<button class="lb-pl empty add" data-a="invite">${icon('qr')}<span>Ještě ${free} ${plural(free, 'volné místo', 'volná místa', 'volných míst')} – pozvi další hráče</span></button>` : '');
     } else {
       listEl.innerHTML =
         s.players.map((p) => plRow(p)).join('') +
         (free > 0
-          ? `<div class="lb-pl empty"><span class="tok md ghost"></span><span>${
-              s.locked ? 'Hra je zamčená – další hráči se nepřipojí' : `${free} ${plural(free, 'volné místo', 'volná místa', 'volných míst')} – pošli ostatním kód nebo odkaz`
-            }</span></div>`
+          ? s.locked
+            ? '<div class="lb-pl empty"><span class="tok md ghost"></span><span>Hra je zamčená – další hráči se nepřipojí</span></div>'
+            : `<button class="lb-pl empty add" data-a="invite"><span class="tok md ghost">${icon('qr')}</span><span>${free} ${plural(free, 'volné místo', 'volná místa', 'volných míst')} – pozvi další hráče</span></button>`
           : '');
     }
   }
@@ -1158,7 +1209,7 @@ function cellHtml(b, i) {
     inner = `<div class="cbody"><div class="cname">${esc(b.name)}</div>${sub}</div>`;
   }
   const badge = E.isOwnable(i) ? '<span class="obadge" aria-hidden="true"></span>' : '';
-  return `<div class="cell ${sideOf(i)} t-${b.type}${b.type === 'card' ? ` deck-${b.deck}` : ''}" style="${sc}grid-row:${r};grid-column:${c}" data-a="sq" data-i="${i}">${inner}${badge}<div class="tokens"></div></div>`;
+  return `<div class="cell ${sideOf(i)} t-${b.type}${b.type === 'card' ? ` deck-${b.deck}` : ''}" style="${sc}grid-row:${r};grid-column:${c}" data-a="sq" data-i="${i}" role="button" tabindex="0" aria-label="${esc(b.name)}">${inner}${badge}<div class="tokens"></div></div>`;
 }
 
 function buildGame() {
@@ -1204,12 +1255,13 @@ function drawCells() {
     el.style.setProperty('--own', op ? op.color : 'transparent');
     el.dataset.owner = op ? op.id : '';
     el.title = op ? `${BOARD[i].name} – majitel: ${op.name}` : `${BOARD[i].name} – volné`;
+    el.setAttribute('aria-label', el.title);
     const badge = el.querySelector('.obadge');
     if (badge) badge.textContent = op ? initial(op.name) : '';
     const lvl = el.querySelector('.lvl');
     if (lvl) {
       const lv = s.level[i];
-      lvl.innerHTML = lv === 5 ? '<span class="vc">★</span>' : '<i></i>'.repeat(lv);
+      setHtml(lvl, lv === 5 ? '<span class="vc">★</span>' : '<i></i>'.repeat(lv));
     }
   });
 }
@@ -1224,7 +1276,7 @@ function focusOwner(pid) {
   A.cells.forEach((c) => c.classList.toggle('pf', !!pid && c.dataset.owner === pid));
 }
 
-function drawTokens(moving) {
+function drawTokens() {
   const s = A.s;
   if (!s || !A.cells.length) return;
   const by = {};
@@ -1237,13 +1289,69 @@ function drawTokens(moving) {
   A.cells.forEach((el, i) => {
     const list = by[i] || [];
     el.classList.toggle('here', !!cur && list.some((p) => p.id === cur));
-    el.querySelector('.tokens').innerHTML = list
-      .map(
-        (p) =>
-          `<span class="tok ${p.id === cur ? 'cur' : ''} ${p.id === moving ? 'hop' : ''} ${p.jail ? 'jailed' : ''}" style="--pc:${p.color}" title="${esc(p.name)}">${horse()}</span>`
-      )
-      .join('');
+    setHtml(
+      el.querySelector('.tokens'),
+      list
+        .map(
+          (p) =>
+            `<span class="tok ${p.id === cur ? 'cur' : ''} ${p.id === A.gliding ? 'away' : ''} ${p.jail ? 'jailed' : ''}" data-pid="${p.id}" style="--pc:${p.color}" title="${esc(p.name)}">${horse()}</span>`
+        )
+        .join('')
+    );
   });
+}
+
+// Plynulý pohyb figurky: po dobu cesty jede nad plánem její kopie a skutečná figurka
+// je na svém místě neviditelná, takže kopie přesně ví, kam má dojet.
+function startGlide(pid) {
+  const board = $('#board');
+  const spot = () => board.querySelector(`.tokens .tok[data-pid="${cssId(pid)}"]`);
+  const src = board && !reducedMotion() && spot();
+  if (!src || !src.animate) return null;
+  const w = src.offsetWidth;
+  const place = () => {
+    let n = spot();
+    if (!n) return null;
+    let x = n.offsetWidth / 2 - w / 2;
+    let y = n.offsetHeight / 2 - w / 2;
+    for (; n && n !== board; n = n.offsetParent) {
+      x += n.offsetLeft;
+      y += n.offsetTop;
+    }
+    return { x, y };
+  };
+  let at = place();
+  const el = src.cloneNode(true);
+  el.className = 'tok glide';
+  el.removeAttribute('data-pid');
+  const css = (p, up = 0, scale = 1) => `translate(${p.x}px, ${p.y - up}px) scale(${scale})`;
+  el.style.transform = css(at);
+  board.appendChild(el);
+  A.gliding = pid;
+  drawTokens();
+  return {
+    // posune figurku tam, kde teď podle A.disp stojí; up = výška skoku (v násobku figurky)
+    go(ms, up) {
+      const to = place();
+      if (!to) return;
+      const mid = { x: (at.x + to.x) / 2, y: (at.y + to.y) / 2 };
+      el.style.transform = css(to);
+      el.animate(
+        [
+          { transform: css(at), easing: 'ease-out' },
+          { transform: css(mid, w * up, 1 + up * 0.35), easing: 'ease-in' },
+          { transform: css(to) },
+        ],
+        { duration: ms }
+      );
+      at = to;
+    },
+    end() {
+      A.gliding = null;
+      el.remove();
+      drawTokens();
+    },
+  };
 }
 
 // ---------- kostky (3D) ----------
@@ -1308,7 +1416,7 @@ function drawCenter() {
   if (s.debts.length) notes += '<div class="cnote">Čeká se na splacení dluhu</div>';
   if (s.approval)
     notes += `<div class="cnote approve">${nameHtml(E.getP(s, s.approval.team))} čeká na pokladníka: ${esc(BOARD[s.approval.i].name)} <b data-clock="approve"></b></div>`;
-  c.innerHTML = `<div class="track"></div><div class="cc">
+  setHtml(c, `<div class="track"></div><div class="cc">
     <div class="logo">${GAME_NAME}</div>
     ${turn}
     <div class="table">${deck('tiket')}<div class="dice ${roll ? 'can-roll' : ''}" id="c-dice" ${
@@ -1321,7 +1429,7 @@ function drawCenter() {
       .reverse()
       .map((l) => `<div>${logHtml(l.m)}</div>`)
       .join('')}</div>
-  </div>`;
+  </div>`);
 }
 
 // ---------- horní lišta a časomíry ----------
@@ -1390,12 +1498,12 @@ function drawTopbar() {
       ? `<span class="tb-lbl">Kolo</span> <b>${Math.min(s.round, st.limitValue)}</b><small>/${st.limitValue}</small>`
       : `<span class="tb-lbl">Kolo</span> <b>${s.round}</b>`;
   const clock = st.limitType === 'minutes' ? `<span class="tb-item tb-time" title="Zbývající čas hry">${icon('clock')}<b id="tb-clock">${clockText()}</b></span>` : '';
-  $('#topbar').innerHTML = `
-    <span class="room-chip">${codeTilesHtml('mini', `Kopírovat kód hry${LOCAL ? ' (lokální testovací režim)' : ''}`)}${eyeBtn('rc-eye')}</span>
+  setHtml($('#topbar'), `
+    <span class="room-chip">${codeTilesHtml('mini', `Kopírovat kód hry${LOCAL ? ' (lokální testovací režim)' : ''}`)}${eyeBtn('rc-eye')}${inviteBtn()}</span>
     <span class="tb-item tb-round" title="Kolo">${round}</span>${clock}
     <span class="tb-right">${fsBtn()}${sndBtn()}<button class="icon-btn leave-btn" data-a="leaveRoom" title="Odejít na úvod" aria-label="Odejít na úvod">${icon(
       'exit'
-    )}</button></span>`;
+    )}</button></span>`);
   tickClock();
 }
 
@@ -1406,17 +1514,21 @@ async function playEvents(st) {
     if (e.k === 'dice') await animDice(e.v);
     else if (e.k === 'walk') await animWalk(e.pid, e.from, e.steps);
     else if (e.k === 'jump') {
+      const glide = startGlide(e.pid);
       A.disp[e.pid] = e.to;
-      drawTokens(e.pid);
+      drawTokens();
+      if (glide) glide.go(600, 0.9);
       if (e.to === JAIL) {
         sfx('jail');
         pulseCell(JAIL);
       }
       await sleep(700);
+      if (glide) glide.end();
     } else if (e.k === 'card') {
       sfx('card');
       await revealCard(e);
       const box = $('#c-card');
+      if (box) $('#center')._html = null;
       if (box) box.innerHTML = cardHtml({ deck: e.deck, id: e.id, pid: e.pid });
     }
   }
@@ -1425,6 +1537,7 @@ async function playEvents(st) {
 async function animDice(vals) {
   const box = $('#c-dice');
   if (!box) return;
+  $('#center')._html = null; // kostky a kartu teď mění animace, příští vykreslení je musí přepsat
   box.classList.remove('can-roll');
   box.removeAttribute('data-a');
   box.innerHTML = vals.map(() => dieHtml(1)).join('');
@@ -1457,10 +1570,13 @@ async function animWalk(pid, from, steps) {
   const dir = Math.sign(steps);
   const n = Math.abs(steps);
   const dt = n > 20 ? 75 : n > 12 ? 110 : 170;
+  drawTokens();
+  const glide = startGlide(pid);
   for (let k = 1; k <= n; k++) {
     const pos = (from + dir * k + 40) % 40;
     A.disp[pid] = pos;
-    drawTokens(pid);
+    drawTokens();
+    if (glide) glide.go(dt, 0.4);
     sfx('step', 0, k);
     if (pos === 0 && dir > 0 && A.s) {
       sfx('startPass');
@@ -1468,6 +1584,7 @@ async function animWalk(pid, from, steps) {
     }
     await sleep(dt);
   }
+  if (glide) glide.end();
   pulseCell(A.disp[pid]);
   await sleep(240);
 }
@@ -1921,7 +2038,8 @@ function drawPlayers() {
   const cur = s.phase === 'playing' ? E.curP(s).id : null;
   const hostId = A.meta ? A.meta.hostUid : s.hostId;
   const amHost = hostId === A.me && !!E.getP(s, A.me);
-  $('#players').innerHTML =
+  setHtml(
+    $('#players'),
     `<div class="ph"><h3>Hráči</h3><span class="ph-meta">${E.activeP(s).length} ve hře</span>${hostTools(s, amHost)}</div>` +
     s.players
       .map((p) => {
@@ -1950,7 +2068,8 @@ function drawPlayers() {
           ${p.bankrupt ? '' : assetsHtml(s, p.id)}
         </div>`;
       })
-      .join('');
+      .join('')
+  );
 }
 
 // týmová hra: dva týmy, pod každým jeho lidé s rolí, kdo je online a kdo hází
@@ -1959,7 +2078,8 @@ function drawTeams() {
   const cur = s.phase === 'playing' ? E.curP(s).id : null;
   const hostId = A.meta ? A.meta.hostUid : s.hostId;
   const amHost = hostId === A.me && E.inGame(s, A.me);
-  $('#players').innerHTML =
+  setHtml(
+    $('#players'),
     `<div class="ph"><h3>Týmy</h3><span class="ph-meta">${E.people(s).filter((m) => !E.isBanned(s, m.id)).length} hráčů</span>${
       hostTools(s, amHost)
     }</div>` +
@@ -1996,7 +2116,8 @@ function drawTeams() {
           <div class="tm-list">${members}</div>
         </div>`;
       })
-      .join('');
+      .join('')
+  );
 }
 
 const DECK_LOG = new RegExp(` – (${Object.values(DECKS).map((d) => d.name).join('|')}): „`);
@@ -2245,8 +2366,17 @@ function closeModal() {
   A.modal = null;
   A.autoShown = null;
   A.modalKey = null;
-  const r = $('#modal-root');
-  if (r) r.innerHTML = '';
+  clearModal();
+}
+
+// zavře okno a vrátí kurzor klávesnice na tlačítko, které ho otevřelo
+let modalBack = null;
+function clearModal() {
+  const root = $('#modal-root');
+  if (!root.innerHTML) return;
+  root.innerHTML = '';
+  if (modalBack && modalBack.isConnected) modalBack.focus({ preventScroll: true });
+  modalBack = null;
 }
 
 function dismissModal() {
@@ -2269,7 +2399,7 @@ function renderModal(force = false) {
     else if (s.phase === 'over' && !A.hideOver) m = { type: 'over', auto: true };
   }
   if (!m || (!s && m.type !== 'rules')) {
-    root.innerHTML = '';
+    clearModal();
     A.autoShown = null;
     A.modalKey = null;
     return;
@@ -2288,11 +2418,12 @@ function renderModal(force = false) {
   else if (m.type === 'player') html = playerModal(m.id);
   else if (m.type === 'over') html = overModal();
   else if (m.type === 'rules') html = rulesModal();
+  else if (m.type === 'invite') html = inviteModal();
   else if (m.type === 'hostEnd') html = hostEndModal();
   else if (m.type === 'approve') html = A.s.approval ? `<h2>Schválit nákup?</h2>${approvalBox(A.s)}` : '';
   if (!html) {
     if (A.modal) A.modal = null;
-    root.innerHTML = '';
+    clearModal();
     A.autoShown = null;
     A.modalKey = null;
     return;
@@ -2304,8 +2435,57 @@ function renderModal(force = false) {
   if (!fresh && html === A.modalHtml && root.querySelector('.modal')) return;
   A.modalHtml = html;
   const scroll = root.querySelector('.modal') ? root.querySelector('.modal').scrollTop : 0;
-  root.innerHTML = `<div class="overlay ${fresh ? 'enter' : ''}" data-a="closeOverlay"><div class="modal m-${m.type}" role="dialog" aria-modal="true">${html}<button class="x" data-a="close" aria-label="Zavřít">✕</button></div></div>`;
-  root.querySelector('.modal').scrollTop = fresh ? 0 : scroll;
+  // při překreslení okna zůstane kurzor klávesnice na stejném tlačítku
+  const focused = document.activeElement;
+  const inside = root.contains(focused);
+  const same = inside && focused.dataset.a ? ['a', 'i', 't', 'v', 'id'].filter((k) => focused.dataset[k] !== undefined).map((k) => `[data-${k}="${cssId(focused.dataset[k])}"]`).join('') : '';
+  if (!root.innerHTML) modalBack = focused;
+  root.innerHTML = `<div class="overlay ${fresh ? 'enter' : ''}" data-a="closeOverlay"><div class="modal m-${m.type}" role="dialog" aria-modal="true" tabindex="-1">${html}<button class="x" data-a="close" aria-label="Zavřít">✕</button></div></div>`;
+  const box = root.querySelector('.modal');
+  box.scrollTop = fresh ? 0 : scroll;
+  // okno, které se otevře samo, nesmí sebrat kurzor rozepsané zprávě
+  if (fresh ? !(m.auto && typing(focused)) : inside) ((same && !fresh && box.querySelector(same)) || box).focus({ preventScroll: true });
+}
+
+// ---------- pozvánka s QR kódem ----------
+let qrCache = { url: '', svg: '' };
+function inviteQr(url) {
+  if (qrCache.url !== url)
+    qrCache = {
+      url,
+      svg: qrSvg(url, {
+        label: 'QR kód s odkazem na hru',
+        inner: (c, r) =>
+          `<circle cx="${c}" cy="${c}" r="${r}" fill="#0f361c"/><use href="#i-horse" x="${c - r * 0.72}" y="${c - r * 0.76}" width="${r * 1.44}" height="${r * 1.44}" fill="#f0c04a"/>`,
+      }),
+    };
+  return qrCache.svg;
+}
+
+function inviteModal() {
+  const s = A.s;
+  if (!A.room) return '';
+  const url = urlFor(A.room);
+  const lobby = s.phase === 'lobby';
+  const people = lobby ? s.players : [];
+  const max = E.isTeams(s) ? RULES.maxTeamPlayers : RULES.maxPlayers;
+  const team = E.teamPlay(s);
+  let info = 'Namiř na kód fotoaparát telefonu a hra se otevře.';
+  let warn = '';
+  if (s.locked) warn = `Hra je zamčená, nikdo nový se nepřipojí.${iAmHost() ? ' Nejdřív ji odemkni.' : ' Odemknout ji může hostitel.'}`;
+  else if (lobby && people.length >= max) warn = 'Hra je plná.';
+  else if (!lobby && !team) warn = s.phase === 'over' ? 'Hra skončila. Noví hráči se můžou přidat do odvety.' : 'Hra už běží. Kdo přijde teď, může se jen dívat.';
+  if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) info = 'Tahle adresa funguje jen na tomhle počítači. Telefon hru otevře až z webu.';
+  return `<div class="inv"><h2>Pozvi hráče do hry</h2>
+    <div class="inv-qr">${inviteQr(url)}</div>
+    <p class="inv-info">${info}</p>
+    ${warn ? `<div class="note warn small">${warn}</div>` : ''}
+    <button class="inv-code" data-a="copyCode" title="Kopírovat kód hry"><small>Kód hry</small><b>${esc(A.room)}</b></button>
+    <div class="btn-row"><button class="btn secondary" data-a="copyLink">${icon('link')} Kopírovat odkaz</button>${
+      navigator.share ? `<button class="btn secondary" data-a="shareLink">${icon('share')} Sdílet</button>` : ''
+    }</div>
+    ${lobby ? `<div class="inv-in"><small>Ve hře ${people.length}/${max}</small>${people.map((p) => nameHtml(E.isTeams(s) ? { ...p, color: (s.teams.find((x) => x.id === p.team) || p).color } : p)).join('')}</div>` : ''}
+  </div>`;
 }
 
 function btnM(a, i, label, err, cls = 'secondary') {
@@ -3160,6 +3340,8 @@ document.addEventListener('click', async (e) => {
       }
       return showHome();
     }
+    case 'invite':
+      return openModal({ type: 'invite' });
     case 'copyLink':
       return copyText(urlFor(A.room), 'Odkaz zkopírován.');
     case 'copyCode':
@@ -3315,16 +3497,45 @@ document.addEventListener('submit', (e) => {
   sendChat();
 });
 // chat se při posunutí stránky k němu označí jako přečtený
-addEventListener('scroll', () => A.screen === 'game' && A.s && A.chatRead && drawChat(), { passive: true });
+let scrollRaf = 0;
+addEventListener(
+  'scroll',
+  () => {
+    scrollRaf =
+      scrollRaf ||
+      requestAnimationFrame(() => {
+        scrollRaf = 0;
+        if (A.screen === 'game' && A.s && A.chatRead) drawChat();
+      });
+  },
+  { passive: true }
+);
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if ($('#confirm-root').innerHTML) return $('#cf-no') && $('#cf-no').click();
     if (A.modal || A.autoShown) return dismissModal();
   }
+  // Tab zůstává uvnitř otevřeného okna
+  const top = e.key === 'Tab' && [...document.querySelectorAll('.overlay .modal')].pop();
+  if (top) {
+    const f = [...top.querySelectorAll('button, input, select, a[href], [tabindex="0"]')].filter((x) => !x.disabled && x.offsetWidth);
+    const at = document.activeElement;
+    const edge = e.shiftKey ? f[0] : f[f.length - 1];
+    if (f.length && (!top.contains(at) || at === edge || (e.shiftKey && at === top))) {
+      e.preventDefault();
+      f[e.shiftKey ? f.length - 1 : 0].focus();
+    }
+    return;
+  }
   if (e.key === 'Enter' && e.target.id === 'h-name') return createGame();
   if (e.key === 'Enter' && e.target.id === 'h-code') return $('[data-a="joinCode"]').click();
   if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+  // políčka a kostka nejsou <button>, Enter na nich musíme obsloužit sami
+  if (e.key === 'Enter' && e.target.matches && e.target.matches('[role="button"][data-a]')) {
+    e.preventDefault();
+    return e.target.click();
+  }
   if ((e.key === 'f' || e.key === 'F') && FS_OK) return toggleFullscreen();
   if (e.key === 'm' || e.key === 'M') {
     sound.toggle();
@@ -3365,5 +3576,6 @@ document.addEventListener('mouseover', (e) => {
 document.addEventListener('visibilitychange', () => {
   // po návratu do záložky hned ohlásit, že hostitel žije
   if (!document.hidden) hostBeat(true);
+  keepAwake();
   if (!document.hidden) updateTitle();
 });

@@ -23,7 +23,8 @@
 /* baňky visící od horního okraje a scéna u dráhy (jen úvod a příprava hry) */
 .xmas .home-screen,
 .xmas .lobby-screen {
-  overflow: hidden;
+  overflow: hidden; /* starší prohlížeče bez clip */
+  overflow: clip; /* hidden by vypnul přilepené tlačítko „Spustit hru“ */
 }
 .xmas .lobby-screen {
   padding-top: 34px;

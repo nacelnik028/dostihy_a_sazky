@@ -120,6 +120,9 @@ async function firebaseBackend(config) {
     now,
     dropRoom,
 
+    // hlásí ztrátu a obnovení spojení se serverem
+    onConnection: (cb) => onValue(ref(db, '.info/connected'), (snap) => cb(snap.val() === true)),
+
     async createRoom(code, state) {
       await dropRoom(code); // když kód patří vypršelé hře, uvolní ho; běžící hru pravidla smazat nedovolí
       try {

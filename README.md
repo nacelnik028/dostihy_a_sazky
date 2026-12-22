@@ -117,7 +117,11 @@ zapnout se dají znovu na záložce Actions.
 
 ## Jak se hraje
 
-- Jeden hráč hru **založí** (stane se hostitelem) a pošle ostatním **odkaz** nebo **5místný kód**.
+- Jeden hráč hru **založí** (stane se hostitelem) a pozve ostatní **QR kódem**, **odkazem** nebo **5místným kódem**.
+- **QR kód** otevře tlačítko „QR kód“ v lobby nebo ikona vedle kódu hry v rozehrané hře. Stačí na něj namířit
+  fotoaparát telefonu. Kreslí ho přímo prohlížeč, adresa hry se nikam neposílá. Obsahuje odkaz s kódem hry,
+  takže ho při streamování neukazuj, pokud nechceš cizí hráče (nebo hru zamkni).
+- Během hry **displej nezhasne** (pokud to prohlížeč dovolí). Při výpadku internetu hra ukáže hlášku a sama se připojí.
 - Hra **vyprší po 24 hodinách bez jediného tahu**. Odkaz ani kód pak nefungují, hra se smaže
   a její kód může dostat nová hra. Hra, která se hraje, nevyprší.
 - Kód hry je **schovaný** (vidíš jen tečky), aby ho nepřečetl nikdo, kdo se dívá na tvoji obrazovku.
@@ -231,6 +235,7 @@ vlastní server, například Firebase Cloud Functions. Ty ale vyžadují tarif B
 | `js/engine.js` | herní logika (pravidla), bez závislosti na prohlížeči |
 | `js/net.js` | síť: Firebase + lokální testovací režim |
 | `js/app.js` | uživatelské rozhraní a zpracování tahů hostitelem |
+| `js/qr.js` | QR kód pozvánky – vlastní generátor bez cizí knihovny a služby |
 | `js/sound.js` | zvuky – syntetizované v prohlížeči (Web Audio), žádné zvukové soubory |
 | `js/fx.js` | efekty – plovoucí částky, konfety na konci hry |
 | `js/firebase-config.example.js` | vzor Firebase konfigurace |

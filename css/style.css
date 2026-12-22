@@ -1290,7 +1290,7 @@ body.animating .dice.can-roll {
   justify-content: center;
   text-align: center;
   padding: 2px 3px;
-  font-size: max(7px, calc(var(--u) * 0.165));
+  font-size: max(7px, calc(var(--u) * 0.185));
   line-height: 1.05;
   color: #2b2216;
 }
@@ -1458,8 +1458,23 @@ body.animating .dice.can-roll {
   box-shadow: 0 0 0 3px rgba(255, 213, 74, 0.95), 0 4px 8px rgba(0, 0, 0, 0.5);
   z-index: 2;
 }
-.tok.hop {
-  animation: hop 0.17s ease-out;
+/* skutečná figurka drží místo v políčku, zatímco nad plánem jede její kopie */
+.tok.away {
+  visibility: hidden;
+}
+.board > .tok.glide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 7;
+  width: calc(var(--u) * 0.46);
+  height: calc(var(--u) * 0.46);
+  min-width: 15px;
+  min-height: 15px;
+  border-width: max(1.5px, calc(var(--u) * 0.03));
+  box-shadow: 0 0 0 3px rgba(255, 213, 74, 0.95), 0 8px 14px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  will-change: transform;
 }
 .tok.jailed {
   border-style: dashed;
@@ -1471,17 +1486,6 @@ body.animating .dice.can-roll {
   }
   50% {
     transform: translateY(-14%);
-  }
-}
-@keyframes hop {
-  0% {
-    transform: translateY(0) scale(1);
-  }
-  45% {
-    transform: translateY(-45%) scale(1.18);
-  }
-  100% {
-    transform: translateY(0) scale(1);
   }
 }
 
@@ -1532,7 +1536,7 @@ body.animating .dice.can-roll {
 .bcenter .logo {
   font-family: var(--serif);
   font-weight: 900;
-  font-size: calc(var(--u) * 0.56);
+  font-size: calc(var(--u) * 0.68);
   line-height: 1;
   background: linear-gradient(180deg, #fffbe8, #f7d36b 55%, #d9a034);
   -webkit-background-clip: text;
@@ -1547,7 +1551,7 @@ body.animating .dice.can-roll {
   background: rgba(0, 0, 0, 0.38);
   padding: 4px 14px 4px 5px;
   border-radius: 999px;
-  font-size: max(12px, calc(var(--u) * 0.22));
+  font-size: max(12px, calc(var(--u) * 0.27));
   font-weight: 500;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
@@ -1579,8 +1583,8 @@ body.animating .dice.can-roll {
   gap: 4px;
 }
 .deck-face {
-  width: calc(var(--u) * 0.95);
-  height: calc(var(--u) * 1.25);
+  width: calc(var(--u) * 1.15);
+  height: calc(var(--u) * 1.5);
   min-width: 30px;
   min-height: 40px;
   border-radius: 8px;
@@ -1594,7 +1598,7 @@ body.animating .dice.can-roll {
   gap: 2px;
   border: 3px solid #fffaf0;
   box-shadow: 2px 2px 0 #efe3c2, 4px 4px 0 #d8c9a0, 6px 8px 12px rgba(0, 0, 0, 0.45);
-  font-size: max(9px, calc(var(--u) * 0.15));
+  font-size: max(9px, calc(var(--u) * 0.18));
   transform: rotate(-5deg);
 }
 .deck-stesti .deck-face {
@@ -1605,13 +1609,13 @@ body.animating .dice.can-roll {
   letter-spacing: 0.05em;
 }
 .deck small {
-  font-size: max(9px, calc(var(--u) * 0.14));
+  font-size: max(9px, calc(var(--u) * 0.17));
   opacity: 0.85;
 }
 
 /* 3D kostky */
 .dice {
-  --d: max(30px, calc(var(--u) * 0.8));
+  --d: max(30px, calc(var(--u) * 1.05));
   position: relative;
   display: flex;
   gap: calc(var(--u) * 0.24);
@@ -1778,7 +1782,7 @@ body.animating .dice.can-roll {
   font-size: max(11px, calc(var(--u) * 0.16));
 }
 .cmsg {
-  font-size: max(10px, calc(var(--u) * 0.15));
+  font-size: max(10px, calc(var(--u) * 0.19));
   opacity: 0.94;
   max-width: 88%;
   line-height: 1.35;
@@ -2034,7 +2038,8 @@ body.animating .dice.can-roll {
   }
 }
 @container (max-width: 350px) {
-  .tb-lbl,
+  /* „12/20“ je jasné i bez slova „Kolo“, samotná „12“ ne */
+  .tb-round:has(small) .tb-lbl,
   .tb-time .ic {
     display: none;
   }
@@ -2043,6 +2048,11 @@ body.animating .dice.can-roll {
   }
   .tb-right {
     gap: 4px;
+  }
+}
+@container (max-width: 320px) {
+  .tb-lbl {
+    display: none;
   }
 }
 
@@ -2480,14 +2490,16 @@ body.animating .dice.can-roll {
 }
 .lg-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
+  gap: 2px 8px;
   padding: 5px 6px 4px;
   margin-bottom: 2px;
   border-bottom: 1px solid var(--line);
   font-size: 13.5px;
 }
 .lg-sub {
+  white-space: nowrap;
   font-size: 12px;
   color: var(--muted);
 }
@@ -2497,6 +2509,7 @@ body.animating .dice.can-roll {
 }
 .lg-tag {
   margin-left: auto;
+  white-space: nowrap;
   font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
@@ -3285,6 +3298,13 @@ body:has(.overlay) #app *::after {
   }
   .track {
     border-width: calc(var(--u) * 0.35);
+  }
+  .dice {
+    --d: calc(var(--u) * 1.45);
+  }
+  .deck-face {
+    width: calc(var(--u) * 1.4);
+    height: calc(var(--u) * 1.85);
   }
   .turnbar {
     padding: 3px 10px 3px 4px;
@@ -4181,7 +4201,13 @@ body:has(.overlay) #app *::after {
 /* ---------- rozvržení podle šířky ---------- */
 @media (max-width: 1500px) {
   :root {
-    --logw: 240px;
+    --logw: 232px;
+  }
+}
+/* na běžném notebooku užší panely = větší plán */
+@media (min-width: 1101px) and (max-width: 1500px) {
+  :root {
+    --side: 366px;
   }
 }
 /* tlačítka v horní liště se při nedostatku místa zalomí na druhý řádek */
@@ -4274,9 +4300,6 @@ p.center {
   .topbar .icon-btn {
     width: 31px;
     height: 34px;
-  }
-  .tb-lbl {
-    display: none;
   }
 }
 
@@ -5008,6 +5031,9 @@ small.off {
   height: 1.1em;
   vertical-align: -0.18em;
 }
+.nobr {
+  white-space: nowrap;
+}
 .role-inl {
   display: inline-flex;
   align-items: center;
@@ -5033,6 +5059,206 @@ small.off {
   width: 18px;
   height: 18px;
   vertical-align: 0;
+}
+
+/* ============================================================
+   Pozvánka s QR kódem, příprava hry ve dvou sloupcích, stav spojení
+   ============================================================ */
+.modal.m-invite {
+  max-width: 400px;
+}
+.modal:focus {
+  outline: none;
+}
+.cell:focus-visible {
+  outline: 3px solid #ffd54a;
+  outline-offset: -3px;
+  z-index: 3;
+}
+.inv {
+  text-align: center;
+}
+.inv h2 {
+  padding: 0 36px;
+}
+.inv-qr {
+  width: min(100%, 300px, 52vh);
+  margin: 0 auto;
+  padding: 4px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--gold), 0 10px 26px rgba(60, 40, 0, 0.2);
+}
+.inv-qr .qr {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+}
+.inv-info {
+  margin: 14px 0 10px;
+  color: var(--ink-2);
+}
+.inv-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 6px;
+  padding: 6px 16px;
+  border: 1.5px dashed var(--line-2);
+  border-radius: 12px;
+  background: var(--paper-2);
+  color: var(--wood-dk);
+  font: inherit;
+  cursor: pointer;
+}
+.inv-code:hover {
+  background: var(--paper-3);
+}
+.inv-code small,
+.inv-in small {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.inv-code b {
+  font: 800 28px/1 var(--cond);
+  letter-spacing: 0.16em;
+  margin-right: -0.16em;
+}
+.inv-in {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.inv-in small {
+  flex-basis: 100%;
+}
+.room-chip .rc-qr {
+  width: 30px;
+  height: 100%;
+  border: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0;
+  background: none;
+}
+.room-chip .rc-qr .ic {
+  width: 17px;
+  height: 17px;
+}
+.room-chip .rc-qr:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* volné místo v seznamu hráčů je zároveň tlačítko pozvánky */
+.lb-pl.add {
+  width: 100%;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.lb-pl.add:hover {
+  border-color: var(--gold);
+  background: #fff8e2;
+  color: var(--ink-2);
+}
+.lb-pl.add .ic {
+  width: 18px;
+  height: 18px;
+}
+.lb-hello {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 12px;
+  line-height: 1.4;
+}
+.btn-row.share-row {
+  margin-bottom: 0;
+}
+/* barvy figurek: jedna řada, na úzkém displeji 5 + 4, ať se dají pohodlně trefit */
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 40px));
+  justify-content: space-between;
+  gap: 4px;
+}
+.sw {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+@media (max-width: 480px) {
+  .swatches {
+    grid-template-columns: repeat(5, 46px);
+    gap: 10px;
+  }
+}
+/* hlavní tlačítko lobby je na dosah i v dlouhém seznamu nastavení */
+#lb-start:has(.start-btn) {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 8px -8px 0;
+  padding: 4px 8px;
+  background: linear-gradient(180deg, transparent, var(--paper) 22%);
+}
+.lobby-screen .card {
+  max-width: 520px;
+}
+@media (min-width: 900px) {
+  .lobby-screen .card {
+    max-width: 940px;
+  }
+  .lb-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+  .lb-col {
+    min-width: 0;
+  }
+  .lb-col > :first-child > h3:first-child,
+  .lb-col > :first-child > .room-code {
+    margin-top: 6px;
+  }
+  #lb-start .start-btn {
+    max-width: 460px;
+    margin-inline: auto;
+  }
+}
+
+#net {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 125;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: #fff6d9;
+  color: #5a3d00;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px var(--gold), 0 12px 30px rgba(0, 0, 0, 0.4);
+  transform: translate(-50%, -80px);
+  visibility: hidden;
+  transition: transform 0.25s, visibility 0.25s;
+}
+#net.show {
+  transform: translate(-50%, 0);
+  visibility: visible;
 }
 
 /* ---------- velké obrazovky (1440p, 4K) ----------
@@ -5065,6 +5291,7 @@ small.off {
 #app,
 #modal-root,
 #confirm-root,
+#net,
 #toast {
   zoom: var(--zoom);
 }
